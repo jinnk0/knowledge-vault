@@ -8,8 +8,8 @@ publish: true
 
 ```mermaid
 flowchart LR
-    App["애플리케이션"] -->|"1) 요청"| Cache["캐시(라이브러리)"]
-    Cache -->|"2) 미스 시 조회·적재"| DB["DB"]
+    App["애플리케이션"] -->|"① 요청"| Cache["캐시(라이브러리)"]
+    Cache -->|"② 미스 시 조회·적재"| DB["DB"]
 ```
 
 [[캐시/캐시 활용 전략/Cache Aside.md|Cache Aside]]와 달리 애플리케이션은 DB를 직접 읽지 않는다.

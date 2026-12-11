@@ -7,10 +7,19 @@ publish: true
 [[캐시/캐시 활용 전략/캐시 활용 전략.md|캐시 활용 전략]] 중 읽기 전략의 하나. Look Aside라고도 하며, 가장 널리 쓰인다. 애플리케이션이 캐시를 먼저 보고, 없으면 DB에서 읽어 캐시에 적재한다.
 
 ```mermaid
-flowchart LR
-    App["애플리케이션"] -->|"① 조회"| Cache["캐시"]
-    App -->|"② 미스 시 조회"| DB["DB"]
-    App -->|"③ 미스 시 적재"| Cache
+sequenceDiagram
+    participant App as 애플리케이션
+    participant Cache as 캐시
+    participant DB as DB
+    App->>Cache: ① 조회
+    alt 캐시 히트
+        Cache-->>App: 데이터 반환
+    else 캐시 미스
+        Cache-->>App: 데이터 없음
+        App->>DB: ② 조회
+        DB-->>App: 데이터 반환
+        App->>Cache: ③ 적재
+    end
 ```
 
 애플리케이션이 직접 캐시를 조회하고, 캐시 미스가 나면 직접 DB를 읽은 뒤 그 결과를 캐시에 넣는다.

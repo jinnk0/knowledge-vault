@@ -7,9 +7,19 @@ publish: true
 [[캐시/캐시 활용 전략/캐시 활용 전략.md|캐시 활용 전략]] 중 읽기 전략의 하나. 애플리케이션은 캐시에만 요청하고, 캐시(라이브러리)가 미스 시 DB를 읽어 채운다.
 
 ```mermaid
-flowchart LR
-    App["애플리케이션"] -->|"① 요청"| Cache["캐시(라이브러리)"]
-    Cache -->|"② 미스 시 조회·적재"| DB["DB"]
+sequenceDiagram
+    participant App as 애플리케이션
+    participant Cache as 캐시(라이브러리)
+    participant DB as DB
+    App->>Cache: ① 요청
+    alt 캐시 히트
+        Cache-->>App: 데이터 반환
+    else 캐시 미스
+        Cache->>DB: ② 조회
+        DB-->>Cache: 데이터 반환
+        Cache->>Cache: ③ 적재
+        Cache-->>App: 데이터 반환
+    end
 ```
 
 [[캐시/캐시 활용 전략/Cache Aside.md|Cache Aside]]와 달리 애플리케이션은 DB를 직접 읽지 않는다.

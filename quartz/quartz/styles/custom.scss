@@ -65,13 +65,21 @@ li.section-li > .section {
 //    숨기되(.mindmap-static) HTML에는 남겨 검색 노출과 읽기 패널의 데이터로 쓴다.
 // ---------------------------------------------------------------------------
 .page[data-frame="mindmap"] {
-  // 마인드맵이 화면을 넓게 쓰도록 기본 페이지 폭 제한을 넉넉하게 푼다
-  max-width: 1800px;
+  // 마인드맵이 화면을 꽉 채우도록 기본 페이지 폭 제한을 풀고, 양옆에는 작은 여백만 둔다
+  max-width: none;
+  padding: 0 1.5rem;
 
   & > #quartz-body {
+    // 3rem의 열 간격은 글 읽기용이므로, 마인드맵 화면에서는 좁혀 가운데에 공간을 더 준다
+    column-gap: 1.5rem;
+
     & .center {
       grid-area: grid-center;
+      // base.scss의 .center는 margin: auto에 min-width: 100%인데, 여기서 min-width만 0으로 바꾸면
+      // 열이 내용 폭만큼만 차지해 노트를 고를 때마다 마인드맵 폭이 달라진다. 열 전체를 쓰도록 고정한다.
+      width: 100%;
       min-width: 0;
+      margin: 0;
     }
 
     // 모바일은 기본 격자(위에 헤더, 아래에 내용)를 그대로 쓴다.

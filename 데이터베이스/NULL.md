@@ -66,7 +66,7 @@ SELECT 이름, NVL(보너스, 0) AS 보너스 FROM 사원;    -- Oracle
 SELECT 이름, ISNULL(보너스, 0) AS 보너스 FROM 사원; -- SQL Server
 ```
 
-NVL, ISNULL 외에 NULLIF, COALESCE 같은 NULL 관련 함수는 [[데이터베이스/SQL/함수/단일행 함수.md|단일행 함수]] 노트에서 다룬다.
+NVL, ISNULL 외에 NULLIF, COALESCE 같은 NULL 관련 함수는 [[데이터베이스/SQL/함수/단일행 함수/단일행 함수.md|단일행 함수]] 노트에서 다룬다.
 
 ## 집계 함수와 NULL
 

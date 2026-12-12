@@ -74,19 +74,13 @@ function renderMermaid(container: HTMLElement): () => void {
 
   const source = new Map<HTMLElement, string>()
   for (const node of nodes) source.set(node, node.textContent ?? "")
-  // 그리지 못한 블록은 원문 코드로 되돌린다. 이미 그려진 블록의 SVG는 그대로 둔다
-  const restoreFailed = () => {
-    for (const node of nodes) {
-      if (node.querySelector("svg")) continue
-      node.removeAttribute("data-processed")
-      node.textContent = source.get(node) ?? ""
-    }
+  // 그리지 못한 블록은 오류 SVG가 남아 있더라도 원문 코드로 되돌린다
+  const restore = (node: HTMLElement) => {
+    node.removeAttribute("data-processed")
+    node.textContent = source.get(node) ?? ""
   }
   const draw = async (mermaid: any) => {
-    for (const node of nodes) {
-      node.removeAttribute("data-processed")
-      node.textContent = source.get(node) ?? ""
-    }
+    for (const node of nodes) restore(node)
     const css = getComputedStyle(document.documentElement)
     const v = Object.fromEntries(MERMAID_VARS.map((name) => [name, css.getPropertyValue(name)]))
     const dark = document.documentElement.getAttribute("saved-theme") === "dark"
@@ -106,7 +100,14 @@ function renderMermaid(container: HTMLElement): () => void {
         edgeLabelBackground: v["--highlight"],
       },
     })
-    await mermaid.run({ nodes })
+    // 블록마다 따로 그려, 한 블록이 실패해도 나머지는 그려지고 실패한 블록만 원문으로 되돌린다
+    for (const node of nodes) {
+      try {
+        await mermaid.run({ nodes: [node] })
+      } catch {
+        restore(node)
+      }
+    }
   }
 
   void (async () => {
@@ -120,16 +121,11 @@ function renderMermaid(container: HTMLElement): () => void {
       return
     }
     if (disposed) return
-    try {
-      await draw(mermaid)
-    } catch {
-      restoreFailed()
-      return
-    }
+    await draw(mermaid)
     if (disposed) return
     // 다크 모드 전환 때 다시 그린다
     onTheme = () => {
-      void draw(mermaid).catch(restoreFailed)
+      void draw(mermaid)
     }
     document.addEventListener("themechange", onTheme)
   })()

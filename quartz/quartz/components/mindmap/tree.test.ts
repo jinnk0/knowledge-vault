@@ -46,6 +46,15 @@ describe("buildMindMapTree", () => {
     assert.deepStrictEqual(titles(misc.children), ["메모"])
   })
 
+  test("제목이 같은 노트도 입력 순서와 상관없이 같은 순서로 놓인다", () => {
+    const a = { slug: "a", title: "개요" }
+    const b = { slug: "b", title: "개요" }
+    const forward = buildMindMapTree([a, b]).children.map((n) => n.slug)
+    const reversed = buildMindMapTree([b, a]).children.map((n) => n.slug)
+    assert.deepStrictEqual(forward, ["a", "b"])
+    assert.deepStrictEqual(reversed, forward)
+  })
+
   test("가상 폴더의 slug는 같은 이름의 일반 노트와 겹치지 않는다", () => {
     const root = buildMindMapTree([
       { slug: "a", title: "a 노트" },

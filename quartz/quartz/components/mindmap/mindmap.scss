@@ -186,19 +186,33 @@
     }
   }
 
-  & .mindmap-toolbar {
+  // 도구 모음과 경로를 세로로 쌓는 오버레이. 빈 곳을 눌러 지도를 끌 수 있도록 자신은 클릭을 통과시킨다
+  & .mindmap-overlay {
     position: absolute;
     top: 0.6rem;
     left: 0.6rem;
+    right: 0.6rem;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+    pointer-events: none;
+
+    & > * {
+      pointer-events: auto;
+    }
+  }
+
+  & .mindmap-toolbar {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
-    max-width: calc(100% - 1.2rem);
+    max-width: 100%;
     padding: 0.2rem;
     border: 1px solid var(--lightgray);
     border-radius: 8px;
     background: var(--light);
-    z-index: 1;
 
     & button {
       padding: 0.2rem 0.6rem;
@@ -234,17 +248,12 @@
   }
 
   & .mindmap-breadcrumb {
-    position: absolute;
-    top: 3.1rem;
-    left: 0.6rem;
-    right: 0.6rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.15rem;
     font-size: 0.8rem;
     color: var(--gray);
-    z-index: 1;
 
     &[hidden] {
       display: none;

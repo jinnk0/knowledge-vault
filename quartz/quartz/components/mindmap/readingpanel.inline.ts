@@ -113,12 +113,13 @@ function setup() {
 
   // 빠르게 노드를 옮길 때 이전 요청의 응답이 나중에 도착해 덮어쓰지 않도록 번호를 매긴다
   let requestId = 0
+  let topObserver: ResizeObserver | undefined
   let timer = 0
 
-  async function show({ href, title, initial, hash }: SelectDetail) {
-    const id = ++requestId
+  async function show({ href, title, initial, hash }: SelectDetail, id: number) {
     // 사용자가 노드를 골랐으면 모바일에서 시트를 올린다. 처음 열 때 자동 선택에는 올리지 않는다
-    if (!initial && sheet === "closed") setSheet("half")
+    // 주소에 #제목이 붙은 채 들어왔다면 그 제목을 보여 줘야 하므로 처음에도 올린다
+    if ((!initial || hash) && sheet === "closed") setSheet("half")
     panel!.classList.add("is-loading")
     const doc = await loadDocument(href)
     if (id !== requestId) return
@@ -144,6 +145,14 @@ function setup() {
     top.className = "reading-panel-top"
     top.append(createHandle(), header)
     panel!.replaceChildren(top)
+    // 고정 헤더 높이를 스크롤 여백으로 써서, 목차·제목 링크로 이동한 제목이 헤더에 가려지지 않게 한다
+    const syncTopHeight = () =>
+      panel!.style.setProperty("--reading-panel-top-height", `${top.offsetHeight}px`)
+    // 옵저버는 첫 측정이 늦으므로, 바로 이어지는 #제목 이동에 쓸 값은 지금 먼저 정해 둔다
+    syncTopHeight()
+    topObserver?.disconnect()
+    topObserver = new ResizeObserver(syncTopHeight)
+    topObserver.observe(top)
 
     const article = doc?.querySelector("article")
     if (!doc || !article) {
@@ -181,7 +190,9 @@ function setup() {
     const detail = (e as CustomEvent<SelectDetail>).detail
     // 방향키를 연달아 누를 때마다 가져오지 않도록 잠깐 기다렸다가 마지막 선택만 연다
     window.clearTimeout(timer)
-    timer = window.setTimeout(() => show(detail), 120)
+    // 요청 번호는 선택한 즉시 올린다. 기다리는 120ms 사이에 이전 노트의 요청이 끝나도 표시되지 않게 한다
+    const id = ++requestId
+    timer = window.setTimeout(() => show(detail, id), 120)
   }
   document.addEventListener("mindmap:select", onSelect)
 
@@ -219,6 +230,7 @@ function setup() {
     window.clearTimeout(timer)
     // 이동 전에 시작한 요청이 끝나 새 페이지의 패널을 덮어쓰지 않도록 무효화한다
     requestId++
+    topObserver?.disconnect()
     document.removeEventListener("mindmap:select", onSelect)
     panel.removeEventListener("click", onClick)
   })

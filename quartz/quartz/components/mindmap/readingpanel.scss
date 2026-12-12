@@ -171,6 +171,9 @@
   }
 
   .reading-panel {
+    // 헤더가 위에 고정되므로 이동한 제목이 그 아래에 놓이도록 한다 (값은 readingpanel.inline.ts가 잰다)
+    scroll-padding-top: var(--reading-panel-top-height, 0px);
+
     & .reading-panel-top {
       position: sticky;
       top: 0;

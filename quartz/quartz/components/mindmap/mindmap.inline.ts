@@ -258,13 +258,18 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     userMoved = false
     fit()
   })
-  container.appendChild(toolbar)
+  // 도구 모음과 경로는 한 오버레이에 세로로 쌓는다. 좁은 화면에서 도구 모음이 여러 줄이 되어도
+  // 경로가 그 아래로 밀려나 서로 겹치지 않는다.
+  const overlay = document.createElement("div")
+  overlay.className = "mindmap-overlay"
+  overlay.appendChild(toolbar)
+  container.appendChild(overlay)
 
   // 경로(breadcrumb): 중심 노드에서 현재 중심까지의 길. 누르면 그 단계의 마인드맵으로 돌아간다
   const crumbs = document.createElement("nav")
   crumbs.className = "mindmap-breadcrumb"
   crumbs.setAttribute("aria-label", "마인드맵 경로")
-  container.appendChild(crumbs)
+  overlay.appendChild(crumbs)
 
   // 중심이 바뀌면 노드 모양(중심 노드는 크게)이 달라지므로 크기를 다시 잰다
   function measureFocus() {
@@ -575,6 +580,8 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
       if (next) {
         choose(nodes.get(next)!)
         ensureVisible(next)
+        // Tab으로 다른 노드에 포커스가 가 있어도 Enter가 방금 선택한 노드를 열도록 포커스를 컨테이너로 옮긴다
+        if (document.activeElement !== container) container.focus({ preventScroll: true })
       }
       return
     }
@@ -657,7 +664,8 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   const initial = nodes.get(currentSlug)
   if (initial) {
     // 처음에는 맞춤 보기가 전체를 화면에 넣으므로, 화면을 따로 옮기면 오히려 한쪽으로 밀린다
-    choose(initial, true)
+    // 주소에 #제목이 있으면 그 제목으로 이동하도록 함께 전달한다
+    choose(initial, true, window.location.hash)
   }
 
   const observer = new ResizeObserver(refitIfAuto)
@@ -670,7 +678,14 @@ document.addEventListener("nav", async () => {
   if (!container) return
 
   const currentSlug = document.body.dataset.slug as FullSlug
+  // 인덱스를 기다리는 동안 다른 노트로 이동하면 이 초기화는 더 이상 쓸모가 없다.
+  // 대기하기 전에 취소 처리를 등록해, 늦게 끝난 초기화가 리스너를 중복 등록하지 못하게 한다.
+  let cancelled = false
+  window.addCleanup(() => {
+    cancelled = true
+  })
   const index = (await fetchData) as unknown as Record<string, IndexValue>
+  if (cancelled) return
   const entries = Object.values(index).map((e) => ({
     slug: e.slug,
     title: e.title,

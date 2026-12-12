@@ -45,7 +45,8 @@ function toPreview(content: string | undefined): string {
 }
 
 function sortByTitle(nodes: MindMapNode[]) {
-  nodes.sort((a, b) => a.title.localeCompare(b.title, "ko"))
+  // 제목이 같은 노트도 입력 순서와 상관없이 같은 자리에 오도록 slug로 마지막 순서를 정한다
+  nodes.sort((a, b) => a.title.localeCompare(b.title, "ko") || a.slug.localeCompare(b.slug))
   for (const node of nodes) sortByTitle(node.children)
 }
 

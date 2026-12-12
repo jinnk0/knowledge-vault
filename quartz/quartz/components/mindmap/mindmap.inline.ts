@@ -95,6 +95,10 @@ function setDepthClass(el: HTMLElement, depth: number) {
   el.classList.add(`depth-${Math.min(depth, 4)}`)
 }
 
+function isInside(root: MindMapNode, slug: string): boolean {
+  return root.slug === slug || root.children.some((child) => isInside(child, slug))
+}
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
 }
@@ -279,6 +283,17 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     measureFocus()
     applyLevel(DEFAULT_LEVEL)
     update(true)
+    choose(node)
+  }
+
+  // 사용자가 노드를 골랐을 때만 읽기 패널에 알린다. update()가 선택 표시를 다시 맞추는 것과 구분한다
+  function choose(node: MindMapNode) {
+    select(node)
+    if (!node.hasNote) return
+    const href = (elements.get(node.slug) as HTMLAnchorElement).href
+    document.dispatchEvent(
+      new CustomEvent("mindmap:select", { detail: { slug: node.slug, href, title: node.title } }),
+    )
   }
 
   function select(node: MindMapNode | null) {
@@ -458,7 +473,7 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     e.preventDefault()
     e.stopPropagation()
     const node = nodes.get(nodeEl.dataset.slug!) ?? null
-    select(node)
+    if (node) choose(node)
     container.focus({ preventScroll: true })
     const icon = target.closest(".mindmap-note-icon")
     if (icon && lastPointerType !== "mouse") {
@@ -547,12 +562,12 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
       // 아직 선택이 없으면 중심 노드부터 시작한다
       const from = selected ?? focus
       if (!selected) {
-        select(from)
+        choose(from)
         return
       }
       const next = layout && neighbor(layout, from.slug, dir)
       if (next) {
-        select(nodes.get(next)!)
+        choose(nodes.get(next)!)
         ensureVisible(next)
       }
       return
@@ -594,9 +609,46 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     }
   })
 
+  // 읽기 패널 안의 링크를 눌렀을 때: 그 노트의 노드로 이동해 선택한다
+  const pathToSlug = new Map<string, string>()
+  const normalizePath = (path: string) => decodeURIComponent(path).replace(/\/+$/, "")
+  for (const [slug, el] of elements) {
+    if (el instanceof HTMLAnchorElement) pathToSlug.set(normalizePath(el.pathname), slug)
+  }
+
+  function reveal(node: MindMapNode) {
+    // 선택하려는 노드가 현재 중심의 가지 밖이면 전체 마인드맵으로 돌아간다
+    if (!layout?.boxes.has(node.slug) && !isInside(focus, node.slug)) {
+      focus = root
+      measureFocus()
+    }
+    // 접힌 조상은 펼쳐서 노드가 보이게 한다
+    for (const slug of ancestorsOf(root, node.slug)) collapsed.delete(slug)
+    level = null
+    update(false)
+    choose(node)
+    ensureVisible(node.slug)
+  }
+
+  const onOpen = (e: Event) => {
+    const href = (e as CustomEvent<{ href: string }>).detail.href
+    const slug = pathToSlug.get(normalizePath(new URL(href).pathname))
+    const node = slug ? nodes.get(slug) : null
+    if (node) reveal(node)
+    else window.spaNavigate(new URL(href))
+  }
+  document.addEventListener("reading-panel:open", onOpen)
+  window.addCleanup(() => document.removeEventListener("reading-panel:open", onOpen))
+
   measureFocus()
   applyLevel(DEFAULT_LEVEL)
   update(true)
+  // 지금 보고 있는 노트를 처음부터 선택해 읽기 패널에 열어 둔다
+  const initial = nodes.get(currentSlug)
+  if (initial) {
+    choose(initial)
+    ensureVisible(initial.slug)
+  }
 
   const observer = new ResizeObserver(refitIfAuto)
   observer.observe(viewport)

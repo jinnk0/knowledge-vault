@@ -1,0 +1,136 @@
+import { normalizeRelativeURLs } from "../../util/path"
+
+// 마인드맵 옆에서 노트를 읽는 패널. 마인드맵이 보내는 "mindmap:select" 이벤트를 받아
+// 해당 노트 페이지를 가져와서 본문·목차·백링크를 보여준다. 페이지 이동은 일어나지 않는다.
+
+const parser = new DOMParser()
+// 같은 노트를 다시 열 때 네트워크를 타지 않도록 가져온 문서를 보관한다
+const cache = new Map<string, Promise<Document | null>>()
+
+interface SelectDetail {
+  slug: string
+  href: string
+  title: string
+}
+
+function loadDocument(href: string): Promise<Document | null> {
+  const cached = cache.get(href)
+  if (cached) return cached
+  const request = fetch(href)
+    .then(async (res) => {
+      if (!res.ok || !res.headers.get("content-type")?.startsWith("text/html")) return null
+      const doc = parser.parseFromString(await res.text(), "text/html")
+      // 본문 안의 상대 경로(이미지, 링크)를 가져온 페이지 기준으로 바로잡는다
+      normalizeRelativeURLs(doc, new URL(href))
+      return doc
+    })
+    .catch(() => null)
+  cache.set(href, request)
+  return request
+}
+
+function createSection(className: string, title: string, list: Element | null) {
+  if (!list || !list.querySelector("a")) return null
+  const section = document.createElement("section")
+  section.className = className
+  const heading = document.createElement("h3")
+  heading.textContent = title
+  section.append(heading, list.cloneNode(true))
+  return section
+}
+
+function setup() {
+  const panel = document.querySelector<HTMLElement>(".reading-panel")
+  if (!panel) return
+
+  // 빠르게 노드를 옮길 때 이전 요청의 응답이 나중에 도착해 덮어쓰지 않도록 번호를 매긴다
+  let requestId = 0
+  let timer = 0
+
+  async function show({ href, title }: SelectDetail) {
+    const id = ++requestId
+    panel!.classList.add("is-loading")
+    const doc = await loadDocument(href)
+    if (id !== requestId) return
+    panel!.classList.remove("is-loading")
+
+    const header = document.createElement("header")
+    header.className = "reading-panel-header"
+    const heading = document.createElement("h2")
+    heading.textContent = title
+    const open = document.createElement("a")
+    open.className = "reading-panel-open"
+    open.href = href
+    open.textContent = "이 노트 주소로 열기"
+    header.append(heading, open)
+    panel!.replaceChildren(header)
+
+    const article = doc?.querySelector("article")
+    if (!doc || !article) {
+      const empty = document.createElement("p")
+      empty.className = "reading-panel-empty"
+      empty.textContent = "노트 내용을 불러오지 못했다."
+      panel!.appendChild(empty)
+      return
+    }
+
+    // 본문 안에서 같은 id를 가진 요소가 페이지에도 있으면 목차 이동이 헷갈리므로, 패널 안에서만 찾는다
+    const toc = createSection("reading-panel-toc", "목차", doc.querySelector(".toc ul"))
+    if (toc) panel!.appendChild(toc)
+
+    const body = document.createElement("div")
+    body.className = "reading-panel-body"
+    body.appendChild(document.importNode(article, true))
+    panel!.appendChild(body)
+
+    const backlinks = createSection(
+      "reading-panel-backlinks",
+      "백링크",
+      doc.querySelector(".backlinks ul"),
+    )
+    if (backlinks) panel!.appendChild(backlinks)
+    panel!.scrollTop = 0
+  }
+
+  const onSelect = (e: Event) => {
+    const detail = (e as CustomEvent<SelectDetail>).detail
+    // 방향키를 연달아 누를 때마다 가져오지 않도록 잠깐 기다렸다가 마지막 선택만 연다
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => show(detail), 120)
+  }
+  document.addEventListener("mindmap:select", onSelect)
+
+  // 패널 안 링크: 같은 사이트의 노트는 페이지 이동 대신 마인드맵에서 그 노드를 선택해 연다
+  const onClick = (e: MouseEvent) => {
+    const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href]")
+    if (!link || link.classList.contains("reading-panel-open")) return
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return
+    const rawHref = link.getAttribute("href") ?? ""
+    // Quartz의 SPA 라우터는 window에서 모든 링크 클릭을 받아 페이지를 이동시킨다.
+    // 패널 안에서 처리하는 링크는 그곳까지 올라가지 않게 전파를 끊어야 한다.
+    if (rawHref.startsWith("#")) {
+      // 같은 노트 안의 제목으로 이동: 패널 안에서만 스크롤한다
+      e.preventDefault()
+      e.stopPropagation()
+      const target = panel!.querySelector(
+        `[id="${CSS.escape(decodeURIComponent(rawHref.slice(1)))}"]`,
+      )
+      target?.scrollIntoView({ block: "start" })
+      return
+    }
+    const url = new URL(link.href, window.location.href)
+    if (url.origin !== window.location.origin) return
+    e.preventDefault()
+    e.stopPropagation()
+    document.dispatchEvent(new CustomEvent("reading-panel:open", { detail: { href: url.href } }))
+  }
+  panel.addEventListener("click", onClick)
+
+  window.addCleanup(() => {
+    window.clearTimeout(timer)
+    document.removeEventListener("mindmap:select", onSelect)
+    panel.removeEventListener("click", onClick)
+  })
+}
+
+document.addEventListener("nav", setup)

@@ -1,0 +1,111 @@
+@use "../../styles/variables.scss" as *;
+
+// 마인드맵과 읽기 패널을 나란히 놓는다. PC에서는 마인드맵 약 60%, 읽기 패널 약 40%다.
+.mindmap-layout {
+  display: flex;
+  gap: 1rem;
+  align-items: stretch;
+  margin: 1rem 0;
+
+  & > .mindmap {
+    flex: 3 1 0;
+    min-width: 0;
+    margin: 0;
+  }
+
+  & > .reading-panel {
+    flex: 2 1 0;
+    min-width: 0;
+    height: 70vh;
+    min-height: 420px;
+    overflow-y: auto;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--lightgray);
+    border-radius: 12px;
+    background: var(--light);
+
+    &.is-loading {
+      opacity: 0.55;
+    }
+  }
+}
+
+.reading-panel {
+  & .reading-panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-bottom: 0.8rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--lightgray);
+
+    & h2 {
+      margin: 0;
+      font-size: 1.3rem;
+    }
+
+    & .reading-panel-open {
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+  }
+
+  & .reading-panel-empty {
+    color: var(--gray);
+  }
+
+  // 목차: 본문을 읽기 전에 훑어볼 수 있도록 위에 두되, 접어서 자리를 덜 차지하게 한다
+  & .reading-panel-toc {
+    margin-bottom: 0.8rem;
+    padding: 0.5rem 0.8rem;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--lightgray) 45%, var(--light));
+
+    & h3 {
+      margin: 0 0 0.3rem;
+      font-size: 0.85rem;
+      color: var(--darkgray);
+    }
+
+    & ul {
+      margin: 0;
+      padding-left: 1rem;
+      list-style: none;
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+  }
+
+  & .reading-panel-body {
+    // 본문 폭에 맞춰 긴 표·코드가 패널 밖으로 넘치지 않게 한다
+    & pre,
+    & table {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    & img {
+      max-width: 100%;
+      height: auto;
+    }
+  }
+
+  & .reading-panel-backlinks {
+    margin-top: 1.5rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--lightgray);
+
+    & h3 {
+      margin: 0 0 0.3rem;
+      font-size: 0.9rem;
+    }
+
+    & ul {
+      margin: 0;
+      padding-left: 1.1rem;
+      font-size: 0.9rem;
+    }
+  }
+}

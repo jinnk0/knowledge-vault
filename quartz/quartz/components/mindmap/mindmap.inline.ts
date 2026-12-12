@@ -649,7 +649,9 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   const initial = nodes.get(currentSlug)
   if (initial) {
     choose(initial, true)
-    ensureVisible(initial.slug)
+    // 처음에는 맞춤 보기가 전체를 화면에 넣으므로, 여기서 화면을 옮기면 오히려 한쪽으로 밀린다.
+    // 기본 펼침 단계 밖에 있는 노트만 보이게 옮긴다.
+    if (!layout?.boxes.has(initial.slug)) ensureVisible(initial.slug)
   }
 
   const observer = new ResizeObserver(refitIfAuto)

@@ -18,6 +18,8 @@ const MindMap: QuartzComponent = ({ displayClass }: QuartzComponentProps) => {
   )
 }
 
+// 마인드맵 프레임(frames/MindMapFrame.tsx)이 beforeBody 목록에서 이 컴포넌트를 찾아낼 때 쓰는 이름
+MindMap.displayName = "MindMap"
 MindMap.css = [style, panelStyle]
 MindMap.afterDOMLoaded = [script, panelScript]
 

@@ -42,6 +42,69 @@ function loadDocument(href: string): Promise<Document | null> {
   return request
 }
 
+// 패널 본문은 fetch한 HTML을 복사해 넣은 것이라, Quartz의 Mermaid 스크립트(.center 안만 처리)가 그리지 않는다.
+// 같은 라이브러리를 불러와 패널 안의 다이어그램을 직접 그린다
+const MERMAID_URL = "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs"
+const MERMAID_VARS = [
+  "--secondary",
+  "--tertiary",
+  "--gray",
+  "--light",
+  "--lightgray",
+  "--highlight",
+  "--dark",
+  "--darkgray",
+  "--codeFont",
+]
+let mermaidLib: Promise<any> | undefined
+
+async function renderMermaid(container: HTMLElement) {
+  const nodes = [...container.querySelectorAll<HTMLElement>("code.mermaid")]
+  if (nodes.length === 0) return
+  mermaidLib ??= import(/* @vite-ignore */ MERMAID_URL)
+  const mermaid = (await mermaidLib).default
+  const source = new WeakMap<HTMLElement, string>()
+  for (const node of nodes) source.set(node, node.textContent ?? "")
+  const draw = async () => {
+    for (const node of nodes) {
+      node.removeAttribute("data-processed")
+      node.textContent = source.get(node) ?? ""
+    }
+    const css = getComputedStyle(document.documentElement)
+    const v = Object.fromEntries(MERMAID_VARS.map((name) => [name, css.getPropertyValue(name)]))
+    const dark = document.documentElement.getAttribute("saved-theme") === "dark"
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "loose",
+      theme: dark ? "dark" : "base",
+      themeVariables: {
+        fontFamily: v["--codeFont"],
+        primaryColor: v["--light"],
+        primaryTextColor: v["--darkgray"],
+        primaryBorderColor: v["--tertiary"],
+        lineColor: v["--darkgray"],
+        secondaryColor: v["--secondary"],
+        tertiaryColor: v["--tertiary"],
+        clusterBkg: v["--light"],
+        edgeLabelBackground: v["--highlight"],
+      },
+    })
+    await mermaid.run({ nodes })
+  }
+  try {
+    await draw()
+  } catch {
+    // 그리지 못하면 원문 코드를 그대로 보여 준다
+    return
+  }
+  // 다크 모드 전환 때 다시 그린다. 패널 본문이 바뀌어 노드가 떨어지면 리스너를 거둔다
+  const onTheme = () => {
+    if (!nodes[0].isConnected) return document.removeEventListener("themechange", onTheme)
+    void draw().catch(() => {})
+  }
+  document.addEventListener("themechange", onTheme)
+}
+
 function createSection(className: string, title: string, list: Element | null) {
   if (!list || !list.querySelector("a")) return null
   const section = document.createElement("section")
@@ -173,6 +236,7 @@ function setup() {
     body.className = "reading-panel-body"
     body.appendChild(document.importNode(article, true))
     panel!.appendChild(body)
+    void renderMermaid(body)
 
     const backlinks = createSection(
       "reading-panel-backlinks",

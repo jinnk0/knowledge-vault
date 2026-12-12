@@ -111,3 +111,29 @@ export function buildMindMapTree(entries: IndexEntry[]): MindMapNode {
   sortByTitle(root.children)
   return root
 }
+
+/**
+ * 깊이가 level 이상인 노드 중 자식이 있는 노드를 접힌 상태로 만든 slug 집합을 돌려준다.
+ * 중심 노드의 깊이는 0이므로 level이 1이면 중심 노드와 그 바로 아래 주제만 보인다.
+ */
+export function collapsedForLevel(root: MindMapNode, level: number): Set<string> {
+  const collapsed = new Set<string>()
+  ;(function walk(node: MindMapNode, depth: number) {
+    if (depth >= level && node.children.length > 0) collapsed.add(node.slug)
+    node.children.forEach((child) => walk(child, depth + 1))
+  })(root, 0)
+  return collapsed
+}
+
+/** 중심 노드에서 slug 노드까지 가는 길의 조상 slug 목록(자기 자신 제외). 없으면 빈 배열이다 */
+export function ancestorsOf(root: MindMapNode, slug: string): string[] {
+  function walk(node: MindMapNode, path: string[]): string[] | null {
+    if (node.slug === slug) return path
+    for (const child of node.children) {
+      const found = walk(child, [...path, node.slug])
+      if (found) return found
+    }
+    return null
+  }
+  return walk(root, []) ?? []
+}

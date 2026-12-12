@@ -1,6 +1,6 @@
 import test, { describe } from "node:test"
 import assert from "node:assert"
-import { buildMindMapTree, ROOT_TITLE, MindMapNode } from "./tree"
+import { ancestorsOf, buildMindMapTree, collapsedForLevel, ROOT_TITLE, MindMapNode } from "./tree"
 
 const titles = (nodes: MindMapNode[]) => nodes.map((n) => n.title)
 
@@ -57,5 +57,37 @@ describe("buildMindMapTree", () => {
     assert.strictEqual(a.preview.length, 201)
     assert.ok(a.preview.endsWith("…"))
     assert.strictEqual(b.preview, "연산자 설명 본문")
+  })
+})
+
+describe("collapsedForLevel / ancestorsOf", () => {
+  const root = buildMindMapTree([
+    { slug: "index", title: "knowledge-vault" },
+    { slug: "python/index", title: "Python" },
+    { slug: "python/자료형/index", title: "자료형" },
+    { slug: "python/자료형/숫자", title: "숫자" },
+    { slug: "python/연산자", title: "연산자" },
+  ])
+
+  test("level 1이면 주제 노드까지만 보이고, 더 깊은 노드도 모두 접힌 상태가 된다", () => {
+    // 주제 노드만 펼쳐도 그 아래 노드는 계속 접혀 있어, 한 단계씩 펼칠 수 있다
+    assert.deepStrictEqual([...collapsedForLevel(root, 1)], ["python/index", "python/자료형/index"])
+  })
+
+  test("level 2이면 한 단계 더 펼쳐진다", () => {
+    assert.deepStrictEqual([...collapsedForLevel(root, 2)], ["python/자료형/index"])
+  })
+
+  test("level이 충분히 크면 접힌 노드가 없다", () => {
+    assert.strictEqual(collapsedForLevel(root, 9).size, 0)
+  })
+
+  test("ancestorsOf는 중심 노드부터 부모까지의 길을 돌려준다", () => {
+    assert.deepStrictEqual(ancestorsOf(root, "python/자료형/숫자"), [
+      "index",
+      "python/index",
+      "python/자료형/index",
+    ])
+    assert.deepStrictEqual(ancestorsOf(root, "없는-노트"), [])
   })
 })

@@ -42,6 +42,96 @@ function loadDocument(href: string): Promise<Document | null> {
   return request
 }
 
+// 패널 본문은 fetch한 HTML을 복사해 넣은 것이라, Quartz의 Mermaid 스크립트(.center 안만 처리)가 그리지 않는다.
+// 같은 라이브러리를 불러와 패널 안의 다이어그램을 직접 그린다
+const MERMAID_URL = "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs"
+const MERMAID_VARS = [
+  "--secondary",
+  "--tertiary",
+  "--gray",
+  "--light",
+  "--lightgray",
+  "--highlight",
+  "--dark",
+  "--darkgray",
+  "--codeFont",
+]
+let mermaidLib: Promise<any> | undefined
+// 지금 패널 본문에서 돌고 있는 Mermaid 작업을 거두는 함수
+let disposeMermaid: (() => void) | undefined
+
+// 그리는 작업과 테마 리스너를 거두는 함수를 돌려준다. 본문이 바뀌거나 패널이 정리될 때 불러야 한다
+function renderMermaid(container: HTMLElement): () => void {
+  const nodes = [...container.querySelectorAll<HTMLElement>("code.mermaid")]
+  let disposed = false
+  let onTheme: (() => void) | undefined
+  const dispose = () => {
+    disposed = true
+    if (onTheme) document.removeEventListener("themechange", onTheme)
+    onTheme = undefined
+  }
+  if (nodes.length === 0) return dispose
+
+  const source = new Map<HTMLElement, string>()
+  for (const node of nodes) source.set(node, node.textContent ?? "")
+  // 그리지 못한 블록은 오류 SVG가 남아 있더라도 원문 코드로 되돌린다
+  const restore = (node: HTMLElement) => {
+    node.removeAttribute("data-processed")
+    node.textContent = source.get(node) ?? ""
+  }
+  const draw = async (mermaid: any) => {
+    for (const node of nodes) restore(node)
+    const css = getComputedStyle(document.documentElement)
+    const v = Object.fromEntries(MERMAID_VARS.map((name) => [name, css.getPropertyValue(name)]))
+    const dark = document.documentElement.getAttribute("saved-theme") === "dark"
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "loose",
+      theme: dark ? "dark" : "base",
+      themeVariables: {
+        fontFamily: v["--codeFont"],
+        primaryColor: v["--light"],
+        primaryTextColor: v["--darkgray"],
+        primaryBorderColor: v["--tertiary"],
+        lineColor: v["--darkgray"],
+        secondaryColor: v["--secondary"],
+        tertiaryColor: v["--tertiary"],
+        clusterBkg: v["--light"],
+        edgeLabelBackground: v["--highlight"],
+      },
+    })
+    // 블록마다 따로 그려, 한 블록이 실패해도 나머지는 그려지고 실패한 블록만 원문으로 되돌린다
+    for (const node of nodes) {
+      try {
+        await mermaid.run({ nodes: [node] })
+      } catch {
+        restore(node)
+      }
+    }
+  }
+
+  void (async () => {
+    let mermaid: any
+    try {
+      mermaidLib ??= import(/* @vite-ignore */ MERMAID_URL)
+      mermaid = (await mermaidLib).default
+    } catch {
+      // 한 번 실패한 로딩을 붙들고 있으면 네트워크가 복구돼도 다시 시도하지 못한다
+      mermaidLib = undefined
+      return
+    }
+    if (disposed) return
+    await draw(mermaid)
+    if (disposed) return
+    // 다크 모드 전환 때 다시 그린다
+    onTheme = () => {
+      void draw(mermaid)
+    }
+    document.addEventListener("themechange", onTheme)
+  })()
+  return dispose
+}
+
 function createSection(className: string, title: string, list: Element | null) {
   if (!list || !list.querySelector("a")) return null
   const section = document.createElement("section")
@@ -146,6 +236,8 @@ function setup() {
     const top = document.createElement("div")
     top.className = "reading-panel-top"
     top.append(createHandle(), header)
+    disposeMermaid?.()
+    disposeMermaid = undefined
     panel!.replaceChildren(top)
     // 고정 헤더 높이를 스크롤 여백으로 써서, 목차·제목 링크로 이동한 제목이 헤더에 가려지지 않게 한다
     const syncTopHeight = () =>
@@ -173,6 +265,7 @@ function setup() {
     body.className = "reading-panel-body"
     body.appendChild(document.importNode(article, true))
     panel!.appendChild(body)
+    disposeMermaid = renderMermaid(body)
 
     const backlinks = createSection(
       "reading-panel-backlinks",
@@ -237,6 +330,8 @@ function setup() {
   panel.addEventListener("click", onClick)
 
   window.addCleanup(() => {
+    disposeMermaid?.()
+    disposeMermaid = undefined
     window.clearTimeout(timer)
     // 이동 전에 시작한 요청이 끝나 새 페이지의 패널을 덮어쓰지 않도록 무효화한다
     requestId++

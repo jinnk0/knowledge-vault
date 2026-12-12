@@ -33,18 +33,13 @@
     top: 0;
     left: 0;
     transform-origin: 0 0;
+    // 노드 글자가 더블클릭·드래그로 선택되어 하이라이트되지 않게 한다
+    user-select: none;
+    -webkit-user-select: none;
     transition: transform 0.25s ease;
 
     // 드래그·휠 중에는 전환을 꺼서 손동작을 바로 따라오게 한다
     &.is-interacting {
-      transition: none;
-    }
-
-    // 확대·축소로 단계가 바뀔 때는 화면 보정(canvas)과 노드 위치 전환을 모두 꺼서 한 번에 바뀌게 한다.
-    // 휠·드래그는 is-interacting이 canvas를 처리하지만, 툴바·키보드 확대는 거치지 않으므로 따로 끈다.
-    &.is-relayout,
-    &.is-relayout .mindmap-node,
-    &.is-relayout .mindmap-toggle {
       transition: none;
     }
   }

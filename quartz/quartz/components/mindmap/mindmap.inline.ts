@@ -1,30 +1,75 @@
 import { FullSlug, resolveRelative } from "../../util/path"
 import { ancestorsOf, buildMindMapTree, collapsedForLevel, MindMapNode } from "./tree"
-import { computeLayout, linkPath } from "./layout"
+import { Layout, computeLayout, linkPath } from "./layout"
+import { Direction, neighbor } from "./nav"
 
 const SVG_NS = "http://www.w3.org/2000/svg"
 // 캔버스 가장자리 여백
 const PADDING = 24
 // 화면에 맞출 때의 확대 한도. 노트 수가 적을 때 글자가 지나치게 커지지 않게 한다
 const MAX_FIT_SCALE = 1.25
+// 사용자가 직접 확대·축소할 수 있는 범위
+const MIN_SCALE = 0.15
+const MAX_SCALE = 3
 // 처음 열었을 때 보여줄 단계. 노트가 많아도 전체 구조가 한눈에 들어오도록 2단계까지만 펼친다
 const DEFAULT_LEVEL = 2
 // 단계 버튼. 0은 "전체 펼치기"를 뜻한다
 const LEVEL_BUTTONS = [1, 2, 3, 0]
+// 버튼으로 확대·축소할 때의 배율
+const ZOOM_STEP = 1.2
+// 방향키로 옮긴 선택이 화면 가장자리에 이만큼 가까워지면 화면을 따라 옮긴다
+const EDGE_MARGIN = 60
+
+const ARROW_DIRECTIONS: Record<string, Direction> = {
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
+}
 
 type IndexValue = { slug: string; title: string; content?: string }
+type View = { tx: number; ty: number; scale: number }
+
+function createNoteIcon() {
+  const svg = document.createElementNS(SVG_NS, "svg")
+  svg.setAttribute("viewBox", "0 0 12 12")
+  svg.setAttribute("class", "mindmap-note-icon")
+  svg.setAttribute("aria-label", "노트 미리보기")
+  svg.setAttribute("role", "img")
+  const frame = document.createElementNS(SVG_NS, "rect")
+  frame.setAttribute("x", "1.5")
+  frame.setAttribute("y", "1.5")
+  frame.setAttribute("width", "9")
+  frame.setAttribute("height", "9")
+  frame.setAttribute("rx", "1.5")
+  svg.appendChild(frame)
+  for (const y of [4.5, 7]) {
+    const line = document.createElementNS(SVG_NS, "line")
+    line.setAttribute("x1", "3.5")
+    line.setAttribute("x2", "8.5")
+    line.setAttribute("y1", `${y}`)
+    line.setAttribute("y2", `${y}`)
+    svg.appendChild(line)
+  }
+  return svg
+}
 
 function createNodeElement(node: MindMapNode, depth: number, currentSlug: FullSlug) {
   // 노트가 없는 가상 폴더 노드는 링크 없이 이름만 보여준다
   const el = document.createElement(node.hasNote ? "a" : "span")
   el.className = `mindmap-node depth-${Math.min(depth, 4)}`
   el.dataset.slug = node.slug
-  el.textContent = node.title
+  const label = document.createElement("span")
+  label.className = "mindmap-label"
+  label.textContent = node.title
+  el.appendChild(label)
   if (node.hasNote) {
     ;(el as HTMLAnchorElement).href = resolveRelative(currentSlug, node.slug as FullSlug)
     el.classList.add("internal")
     // 호버 팝업은 마인드맵 자체 미리보기를 쓰므로 Quartz 기본 링크 팝업은 끈다
     el.dataset.noPopover = "true"
+    // 본문이 있는 노트에만 미리보기 아이콘을 단다
+    if (node.preview) el.appendChild(createNoteIcon())
   }
   if (node.slug === currentSlug) el.classList.add("is-current")
   return el
@@ -50,8 +95,14 @@ function setDepthClass(el: HTMLElement, depth: number) {
   el.classList.add(`depth-${Math.min(depth, 4)}`)
 }
 
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
 function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug) {
   container.replaceChildren()
+  // 방향키·단축키를 받으려면 컨테이너가 포커스를 받을 수 있어야 한다
+  container.tabIndex = 0
 
   const viewport = document.createElement("div")
   viewport.className = "mindmap-viewport"
@@ -64,6 +115,15 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   canvas.appendChild(svg)
   viewport.appendChild(canvas)
   container.appendChild(viewport)
+
+  // 노트 미리보기 팝업. 하나를 재사용한다
+  const preview = document.createElement("div")
+  preview.className = "mindmap-preview"
+  preview.hidden = true
+  const previewTitle = document.createElement("strong")
+  const previewBody = document.createElement("p")
+  preview.append(previewTitle, previewBody)
+  container.appendChild(preview)
 
   // 노드 크기는 글자 길이에 따라 달라지므로, 먼저 모든 노드를 그려서 실제 크기를 잰다.
   // 접힌 가지의 노드도 펼칠 때 쓰므로 한 번에 만들어 두고, 접히면 숨기기만 한다.
@@ -93,6 +153,8 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   let selected: MindMapNode | null = null
   let level: number | null = DEFAULT_LEVEL
   let collapsed = new Set<string>()
+  let layout: Layout | null = null
+  let offset = { x: 0, y: 0 }
   // 현재 노트까지 가는 길은 접히지 않게 해서, 현재 위치가 항상 보이게 한다
   const keepOpen = new Set(ancestorsOf(root, currentSlug))
 
@@ -102,7 +164,53 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     keepOpen.forEach((slug) => collapsed.delete(slug))
   }
 
-  // 툴바: 단계별 펼치기, Drill Down / Drill Up
+  // ---- 화면 이동·확대 ------------------------------------------------------
+  let width = 0
+  let height = 0
+  let view: View = { tx: 0, ty: 0, scale: 1 }
+  // 사용자가 직접 화면을 옮기거나 확대했으면 창 크기가 바뀌어도 그 상태를 유지한다
+  let userMoved = false
+
+  const applyView = () => {
+    canvas.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.scale})`
+  }
+
+  // 화면에 전체가 들어오도록 맞춘다
+  const fit = () => {
+    const vw = viewport.clientWidth
+    const vh = viewport.clientHeight
+    if (!vw || !vh || !width || !height) return
+    const scale = Math.min(MAX_FIT_SCALE, vw / width, vh / height)
+    view = { scale, tx: (vw - width * scale) / 2, ty: (vh - height * scale) / 2 }
+    applyView()
+  }
+
+  const refitIfAuto = () => {
+    if (!userMoved) fit()
+  }
+
+  // 드래그·휠처럼 연속으로 일어나는 조작에서는 전환 애니메이션을 꺼야 손에 붙는 느낌이 난다
+  let interactingTimer = 0
+  const interacting = () => {
+    canvas.classList.add("is-interacting")
+    window.clearTimeout(interactingTimer)
+    interactingTimer = window.setTimeout(() => canvas.classList.remove("is-interacting"), 150)
+  }
+
+  // (cx, cy) 지점(뷰포트 기준)이 제자리에 머물도록 확대·축소한다
+  function zoomAt(cx: number, cy: number, factor: number) {
+    const scale = clamp(view.scale * factor, MIN_SCALE, MAX_SCALE)
+    const ratio = scale / view.scale
+    view = { scale, tx: cx - (cx - view.tx) * ratio, ty: cy - (cy - view.ty) * ratio }
+    userMoved = true
+    applyView()
+  }
+
+  function zoomAtCenter(factor: number) {
+    zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, factor)
+  }
+
+  // ---- 툴바 ---------------------------------------------------------------
   const toolbar = document.createElement("div")
   toolbar.className = "mindmap-toolbar"
   toolbar.setAttribute("role", "group")
@@ -117,24 +225,34 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     toolbar.appendChild(btn)
     return btn
   }
+  const makeDivider = () => {
+    const divider = document.createElement("span")
+    divider.className = "mindmap-divider"
+    toolbar.appendChild(divider)
+  }
   for (const lv of LEVEL_BUTTONS) {
     levelEls.set(
       lv,
       makeButton(levelLabel(lv), lv === 0 ? "모든 가지 펼치기" : `${lv}단계까지 펼치기`, () => {
         applyLevel(lv)
-        update()
+        update(true)
       }),
     )
   }
-  const divider = document.createElement("span")
-  divider.className = "mindmap-divider"
-  toolbar.appendChild(divider)
+  makeDivider()
   const drillDownBtn = makeButton("Drill Down", "선택한 노드를 중심으로 보기", () => {
     if (selected) setFocus(selected)
   })
   const drillUpBtn = makeButton("Drill Up", "상위 마인드맵으로 돌아가기", () => {
     const parentSlug = ancestorsOf(root, focus.slug).pop()
     if (parentSlug) setFocus(nodes.get(parentSlug)!)
+  })
+  makeDivider()
+  makeButton("−", "축소 (-)", () => zoomAtCenter(1 / ZOOM_STEP))
+  makeButton("+", "확대 (+)", () => zoomAtCenter(ZOOM_STEP))
+  makeButton("맞추기", "화면에 맞추기 (0)", () => {
+    userMoved = false
+    fit()
   })
   container.appendChild(toolbar)
 
@@ -143,20 +261,6 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   crumbs.className = "mindmap-breadcrumb"
   crumbs.setAttribute("aria-label", "마인드맵 경로")
   container.appendChild(crumbs)
-
-  let width = 0
-  let height = 0
-
-  // 화면에 전체가 들어오도록 맞춘다
-  const fit = () => {
-    const vw = viewport.clientWidth
-    const vh = viewport.clientHeight
-    if (!vw || !vh || !width || !height) return
-    const scale = Math.min(MAX_FIT_SCALE, vw / width, vh / height)
-    const tx = (vw - width * scale) / 2
-    const ty = (vh - height * scale) / 2
-    canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`
-  }
 
   // 중심이 바뀌면 노드 모양(중심 노드는 크게)이 달라지므로 크기를 다시 잰다
   function measureFocus() {
@@ -174,7 +278,7 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     selected = node
     measureFocus()
     applyLevel(DEFAULT_LEVEL)
-    update()
+    update(true)
   }
 
   function select(node: MindMapNode | null) {
@@ -208,12 +312,14 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     crumbs.hidden = path.length === 1
   }
 
-  // 접힘 상태나 중심이 바뀔 때마다 배치를 다시 계산해 위치를 갱신한다
-  function update() {
-    const layout = computeLayout(focus, { size: (n) => sizes.get(n.slug)!, collapsed })
+  // 접힘 상태나 중심이 바뀔 때마다 배치를 다시 계산해 위치를 갱신한다.
+  // refit이 true면 화면 맞춤도 다시 한다(단계·중심이 바뀔 때). 개별 접기·펴기에서는 보던 화면을 유지한다.
+  function update(refit: boolean) {
+    layout = computeLayout(focus, { size: (n) => sizes.get(n.slug)!, collapsed })
     const { minX, minY, maxX, maxY } = layout.bounds
     const ox = PADDING - minX
     const oy = PADDING - minY
+    offset = { x: ox, y: oy }
     width = maxX - minX + PADDING * 2
     height = maxY - minY + PADDING * 2
 
@@ -234,8 +340,8 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
 
     for (const [slug, btn] of toggles) {
       const box = layout.boxes.get(slug)
-      // 중심 노드는 양쪽으로 뻗으므로 접기 버튼을 두지 않는다(단계 버튼으로 조절한다)
       const wasHidden = btn.hidden
+      // 중심 노드는 양쪽으로 뻗으므로 접기 버튼을 두지 않는다(단계 버튼으로 조절한다)
       btn.hidden = !box || box.side === "center"
       if (!box || box.side === "center") continue
       const isCollapsed = collapsed.has(slug)
@@ -263,19 +369,86 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     drillUpBtn.disabled = focus === root
     select(selected && layout.boxes.has(selected.slug) ? selected : null)
     renderBreadcrumb()
-    fit()
+    hidePreview()
+    if (refit) {
+      userMoved = false
+      fit()
+    } else {
+      refitIfAuto()
+    }
   }
 
+  function toggleCollapse(node: MindMapNode) {
+    if (node.children.length === 0 || node === focus) return
+    if (collapsed.has(node.slug)) collapsed.delete(node.slug)
+    else collapsed.add(node.slug)
+    // 직접 접거나 펼치면 더 이상 어느 한 단계에 맞춘 상태가 아니다
+    level = null
+    update(false)
+  }
+
+  // 선택한 노드가 화면 밖이거나 가장자리에 붙어 있으면 화면을 옮겨 보이게 한다
+  function ensureVisible(slug: string) {
+    const box = layout?.boxes.get(slug)
+    if (!box) return
+    const left = (box.x + offset.x) * view.scale + view.tx
+    const top = (box.y + offset.y) * view.scale + view.ty
+    const right = left + box.w * view.scale
+    const bottom = top + box.h * view.scale
+    const vw = viewport.clientWidth
+    const vh = viewport.clientHeight
+    let dx = 0
+    let dy = 0
+    if (left < EDGE_MARGIN) dx = EDGE_MARGIN - left
+    else if (right > vw - EDGE_MARGIN) dx = vw - EDGE_MARGIN - right
+    if (top < EDGE_MARGIN) dy = EDGE_MARGIN - top
+    else if (bottom > vh - EDGE_MARGIN) dy = vh - EDGE_MARGIN - bottom
+    if (dx || dy) {
+      view = { ...view, tx: view.tx + dx, ty: view.ty + dy }
+      userMoved = true
+      applyView()
+    }
+  }
+
+  // ---- 노트 미리보기 ----------------------------------------------------------
+  function showPreview(iconEl: Element) {
+    const nodeEl = iconEl.closest<HTMLElement>(".mindmap-node")
+    const node = nodeEl && nodes.get(nodeEl.dataset.slug!)
+    if (!node || !node.preview) return
+    previewTitle.textContent = node.title
+    previewBody.textContent = node.preview
+    preview.hidden = false
+    const c = container.getBoundingClientRect()
+    const r = iconEl.getBoundingClientRect()
+    // 아이콘 아래에 두되, 컨테이너 밖으로 나가지 않게 가장자리를 맞춘다
+    const left = clamp(r.left - c.left, 8, Math.max(8, c.width - preview.offsetWidth - 8))
+    const top = Math.min(r.bottom - c.top + 6, Math.max(8, c.height - preview.offsetHeight - 8))
+    preview.style.left = `${left}px`
+    preview.style.top = `${top}px`
+  }
+
+  function hidePreview() {
+    preview.hidden = true
+  }
+
+  // 마우스는 아이콘에 올리면 보이고, 터치는 호버가 없으므로 아이콘을 탭하면 보인다
+  let lastPointerType = "mouse"
+  canvas.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse") return
+    const icon = (e.target as Element).closest(".mindmap-note-icon")
+    if (icon) showPreview(icon)
+  })
+  canvas.addEventListener("pointerout", (e) => {
+    if (e.pointerType !== "mouse") return
+    if ((e.target as Element).closest(".mindmap-note-icon")) hidePreview()
+  })
+
+  // ---- 클릭·더블클릭 ----------------------------------------------------------
   canvas.addEventListener("click", (e) => {
     const target = e.target as HTMLElement
     const toggle = target.closest<HTMLButtonElement>(".mindmap-toggle")
     if (toggle) {
-      const slug = toggle.dataset.slug!
-      if (collapsed.has(slug)) collapsed.delete(slug)
-      else collapsed.add(slug)
-      // 직접 접거나 펼치면 더 이상 어느 한 단계에 맞춘 상태가 아니다
-      level = null
-      update()
+      toggleCollapse(nodes.get(toggle.dataset.slug!)!)
       return
     }
     const nodeEl = target.closest<HTMLElement>(".mindmap-node")
@@ -284,7 +457,17 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
     e.preventDefault()
     e.stopPropagation()
-    select(nodes.get(nodeEl.dataset.slug!) ?? null)
+    const node = nodes.get(nodeEl.dataset.slug!) ?? null
+    select(node)
+    container.focus({ preventScroll: true })
+    const icon = target.closest(".mindmap-note-icon")
+    if (icon && lastPointerType !== "mouse") {
+      // 터치에서는 같은 아이콘을 다시 탭하면 미리보기를 닫는다
+      if (preview.hidden || previewTitle.textContent !== node?.title) showPreview(icon)
+      else hidePreview()
+    } else {
+      hidePreview()
+    }
   })
 
   // 더블클릭으로도 Drill Down 할 수 있다
@@ -294,11 +477,128 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     if (node && node !== focus && node.children.length > 0) setFocus(node)
   })
 
+  // ---- 드래그 이동·핀치 확대 ----------------------------------------------------
+  const pointers = new Map<number, { x: number; y: number }>()
+  let pinchDistance = 0
+
+  viewport.addEventListener("pointerdown", (e) => {
+    lastPointerType = e.pointerType
+    // 노드나 버튼 위에서 시작한 조작은 화면 이동이 아니라 클릭으로 처리한다
+    if ((e.target as HTMLElement).closest(".mindmap-node, .mindmap-toggle")) return
+    if (e.pointerType === "mouse" && e.button !== 0) return
+    viewport.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()]
+      pinchDistance = Math.hypot(a.x - b.x, a.y - b.y)
+    }
+    hidePreview()
+  })
+
+  viewport.addEventListener("pointermove", (e) => {
+    const prev = pointers.get(e.pointerId)
+    if (!prev) return
+    const next = { x: e.clientX, y: e.clientY }
+    pointers.set(e.pointerId, next)
+    interacting()
+    if (pointers.size === 1) {
+      view = { ...view, tx: view.tx + next.x - prev.x, ty: view.ty + next.y - prev.y }
+      userMoved = true
+      applyView()
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()]
+      const distance = Math.hypot(a.x - b.x, a.y - b.y)
+      if (pinchDistance > 0) {
+        const rect = viewport.getBoundingClientRect()
+        zoomAt((a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top, distance / pinchDistance)
+      }
+      pinchDistance = distance
+    }
+  })
+
+  const releasePointer = (e: PointerEvent) => {
+    pointers.delete(e.pointerId)
+    pinchDistance = 0
+  }
+  viewport.addEventListener("pointerup", releasePointer)
+  viewport.addEventListener("pointercancel", releasePointer)
+
+  // 휠(트랙패드 핀치 포함)로 확대·축소. 마인드맵 위에서는 페이지 스크롤 대신 확대·축소로 쓴다
+  viewport.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault()
+      interacting()
+      const rect = viewport.getBoundingClientRect()
+      zoomAt(e.clientX - rect.left, e.clientY - rect.top, Math.exp(-e.deltaY * 0.0015))
+    },
+    { passive: false },
+  )
+
+  // ---- 키보드 -----------------------------------------------------------------
+  container.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    // 툴바 버튼에서 Enter·Space를 눌렀을 때 버튼 기본 동작을 가로채지 않는다
+    if ((e.target as HTMLElement).closest("button")) return
+
+    const dir = ARROW_DIRECTIONS[e.key]
+    if (dir) {
+      e.preventDefault()
+      // 아직 선택이 없으면 중심 노드부터 시작한다
+      const from = selected ?? focus
+      if (!selected) {
+        select(from)
+        return
+      }
+      const next = layout && neighbor(layout, from.slug, dir)
+      if (next) {
+        select(nodes.get(next)!)
+        ensureVisible(next)
+      }
+      return
+    }
+
+    switch (e.key) {
+      case "/":
+        // Quartz 검색도 "/"로 열리므로, 마인드맵에 포커스가 있을 때는 접기·펴기에만 쓴다
+        e.preventDefault()
+        e.stopPropagation()
+        if (selected) toggleCollapse(selected)
+        break
+      case "Enter": {
+        // 선택한 노트 열기 (링크가 있는 노드만)
+        const el = selected && elements.get(selected.slug)
+        if (el instanceof HTMLAnchorElement) {
+          e.preventDefault()
+          window.spaNavigate(new URL(el.href, window.location.toString()))
+        }
+        break
+      }
+      case "Escape":
+        hidePreview()
+        break
+      case "+":
+      case "=":
+        e.preventDefault()
+        zoomAtCenter(ZOOM_STEP)
+        break
+      case "-":
+        e.preventDefault()
+        zoomAtCenter(1 / ZOOM_STEP)
+        break
+      case "0":
+        e.preventDefault()
+        userMoved = false
+        fit()
+        break
+    }
+  })
+
   measureFocus()
   applyLevel(DEFAULT_LEVEL)
-  update()
+  update(true)
 
-  const observer = new ResizeObserver(fit)
+  const observer = new ResizeObserver(refitIfAuto)
   observer.observe(viewport)
   window.addCleanup(() => observer.disconnect())
 }

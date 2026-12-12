@@ -12,10 +12,23 @@
   background: var(--light);
   overflow: hidden;
 
+  // 키보드 조작을 받는 영역이므로, 포커스가 오면 테두리로 알려준다
+  &:focus-visible {
+    outline: 2px solid var(--secondary);
+    outline-offset: -2px;
+  }
+
   & .mindmap-viewport {
     position: absolute;
     inset: 0;
     overflow: hidden;
+    // 한 손가락 드래그·두 손가락 핀치를 브라우저 스크롤·확대 대신 직접 처리한다
+    touch-action: none;
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
   }
 
   & .mindmap-canvas {
@@ -24,6 +37,11 @@
     left: 0;
     transform-origin: 0 0;
     transition: transform 0.25s ease;
+
+    // 드래그·휠 중에는 전환을 꺼서 손동작을 바로 따라오게 한다
+    &.is-interacting {
+      transition: none;
+    }
   }
 
   & .mindmap-links {
@@ -109,6 +127,22 @@
 
     &.is-current {
       box-shadow: 0 0 0 3px var(--highlight);
+    }
+
+    & .mindmap-note-icon {
+      flex: none;
+      width: 0.85em;
+      height: 0.85em;
+      margin-left: 0.4em;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.2;
+      stroke-linecap: round;
+      opacity: 0.7;
+
+      &:hover {
+        opacity: 1;
+      }
     }
 
     // 선택한 노드. 현재 노트 강조와 겹쳐도 구분되도록 바깥 테두리를 진하게 쓴다
@@ -238,6 +272,36 @@
           background: transparent;
         }
       }
+    }
+  }
+
+  // 노트 미리보기 팝업 (XMind의 노트 팝업처럼 본문 앞부분을 보여준다)
+  & .mindmap-preview {
+    position: absolute;
+    z-index: 2;
+    max-width: min(22rem, calc(100% - 1rem));
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--lightgray);
+    border-radius: 8px;
+    background: var(--light);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+    font-size: 0.8rem;
+    pointer-events: none;
+
+    &[hidden] {
+      display: none;
+    }
+
+    & strong {
+      display: block;
+      margin-bottom: 0.25rem;
+      color: var(--dark);
+    }
+
+    & p {
+      margin: 0;
+      color: var(--darkgray);
+      line-height: 1.5;
     }
   }
 }

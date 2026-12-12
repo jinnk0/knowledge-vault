@@ -237,18 +237,20 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     view = { scale, tx: cx - (cx - view.tx) * ratio, ty: cy - (cy - view.ty) * ratio }
     userMoved = true
     applyView()
-    stepLevel(cx, cy)
+    stepLevel(cx, cy, factor)
   }
 
   // 확대하면 더 자세히, 축소하면 더 간략히: 배율에 따라 펼친 단계를 한 칸씩 바꾼다
-  function stepLevel(cx: number, cy: number) {
+  // factor는 이번 조작의 방향이다: 1보다 크면 확대, 작으면 축소. 배율만 보면 보정으로 낮아진 배율에서
+  // 확대해도 접히는 일이 생기므로, 펼치기는 확대 입력에서만 접기는 축소 입력에서만 일어난다.
+  function stepLevel(cx: number, cy: number, factor: number) {
     if (level === null || !layout) return
     let next = level
     let scale = view.scale
-    if (view.scale >= ZOOM_IN_SCALE && level < treeDepth(focus)) {
+    if (factor > 1 && view.scale >= ZOOM_IN_SCALE && level < treeDepth(focus)) {
       next = level + 1
       scale = view.scale * LEVEL_RESCALE
-    } else if (view.scale <= ZOOM_OUT_SCALE && level > 1) {
+    } else if (factor < 1 && view.scale <= ZOOM_OUT_SCALE && level > 1) {
       next = level - 1
       scale = view.scale / LEVEL_RESCALE
     }
@@ -280,6 +282,9 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     }
     const before = anchor ? centerOf(layout.boxes.get(anchor)!) : null
 
+    // 남아 있는 노드가 새 좌표로 미끄러지면, 아래에서 맞추는 화면 보정과 어긋나 기준 노드가 잠깐 움직여 보인다.
+    // 위치 전환을 끄고 한 번에 바꾼다.
+    canvas.classList.add("is-relayout")
     applyLevel(next)
     update(false)
     const box = anchor ? layout?.boxes.get(anchor) : null
@@ -290,6 +295,8 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
       view = { ...view, scale }
     }
     applyView()
+    void canvas.offsetWidth
+    canvas.classList.remove("is-relayout")
   }
 
   function zoomAtCenter(factor: number) {

@@ -111,6 +111,12 @@
       box-shadow: 0 0 0 3px var(--highlight);
     }
 
+    // 선택한 노드. 현재 노트 강조와 겹쳐도 구분되도록 바깥 테두리를 진하게 쓴다
+    &.is-selected {
+      outline: 2px solid var(--dark);
+      outline-offset: 2px;
+    }
+
     &.internal:hover {
       border-color: var(--secondary);
       filter: brightness(1.05);
@@ -177,6 +183,60 @@
       &.is-active {
         background: var(--secondary);
         color: var(--light);
+      }
+
+      &:disabled {
+        opacity: 0.4;
+        cursor: default;
+        background: transparent;
+      }
+    }
+
+    & .mindmap-divider {
+      width: 1px;
+      margin: 0.2rem 0.15rem;
+      background: var(--lightgray);
+    }
+  }
+
+  & .mindmap-breadcrumb {
+    position: absolute;
+    top: 3.1rem;
+    left: 0.6rem;
+    right: 0.6rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem;
+    font-size: 0.8rem;
+    color: var(--gray);
+    z-index: 1;
+
+    &[hidden] {
+      display: none;
+    }
+
+    & .mindmap-crumb {
+      padding: 0.1rem 0.4rem;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--secondary);
+      font-size: inherit;
+      cursor: pointer;
+
+      &:hover {
+        background: var(--lightgray);
+      }
+
+      &[aria-current="page"] {
+        color: var(--dark);
+        font-weight: 600;
+        cursor: default;
+
+        &:hover {
+          background: transparent;
+        }
       }
     }
   }

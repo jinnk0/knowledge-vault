@@ -34,6 +34,22 @@ function levelLabel(level: number) {
   return level === 0 ? "전체" : `${level}단계`
 }
 
+function placeWithoutTransition(el: HTMLElement, instant: boolean, left: number, top: number) {
+  if (instant) el.style.transition = "none"
+  el.style.left = `${left}px`
+  el.style.top = `${top}px`
+  if (instant) {
+    // 전환 없이 적용되도록 위치를 한 번 반영시킨 뒤 전환을 되돌린다
+    void el.offsetWidth
+    el.style.transition = ""
+  }
+}
+
+function setDepthClass(el: HTMLElement, depth: number) {
+  for (let i = 0; i <= 4; i++) el.classList.remove(`depth-${i}`)
+  el.classList.add(`depth-${Math.min(depth, 4)}`)
+}
+
 function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug) {
   container.replaceChildren()
 
@@ -53,12 +69,13 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   // 접힌 가지의 노드도 펼칠 때 쓰므로 한 번에 만들어 두고, 접히면 숨기기만 한다.
   const elements = new Map<string, HTMLElement>()
   const toggles = new Map<string, HTMLButtonElement>()
+  const nodes = new Map<string, MindMapNode>()
   ;(function collect(n: MindMapNode, depth: number) {
     const el = createNodeElement(n, depth, currentSlug)
     elements.set(n.slug, el)
+    nodes.set(n.slug, n)
     canvas.appendChild(el)
-    // 중심 노드는 양쪽으로 뻗으므로 접기 버튼을 두지 않는다(단계 버튼으로 조절한다)
-    if (depth > 0 && n.children.length > 0) {
+    if (n.children.length > 0) {
       const btn = document.createElement("button")
       btn.type = "button"
       btn.className = "mindmap-toggle"
@@ -70,35 +87,62 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   })(root, 0)
 
   const sizes = new Map<string, { w: number; h: number }>()
-  for (const [slug, el] of elements) sizes.set(slug, { w: el.offsetWidth, h: el.offsetHeight })
 
+  // 현재 보고 있는 마인드맵의 중심. Drill Down하면 선택한 노드가 중심이 된다
+  let focus = root
+  let selected: MindMapNode | null = null
+  let level: number | null = DEFAULT_LEVEL
+  let collapsed = new Set<string>()
   // 현재 노트까지 가는 길은 접히지 않게 해서, 현재 위치가 항상 보이게 한다
   const keepOpen = new Set(ancestorsOf(root, currentSlug))
-  let level: number | null = DEFAULT_LEVEL
-  let collapsed = collapsedForLevel(root, DEFAULT_LEVEL)
-  keepOpen.forEach((slug) => collapsed.delete(slug))
 
-  // 툴바: 단계별 펼치기
+  function applyLevel(lv: number) {
+    level = lv
+    collapsed = lv === 0 ? new Set() : collapsedForLevel(focus, lv)
+    keepOpen.forEach((slug) => collapsed.delete(slug))
+  }
+
+  // 툴바: 단계별 펼치기, Drill Down / Drill Up
   const toolbar = document.createElement("div")
   toolbar.className = "mindmap-toolbar"
   toolbar.setAttribute("role", "group")
-  toolbar.setAttribute("aria-label", "펼칠 단계")
+  toolbar.setAttribute("aria-label", "마인드맵 도구")
   const levelEls = new Map<number, HTMLButtonElement>()
-  for (const lv of LEVEL_BUTTONS) {
+  const makeButton = (label: string, title: string, onClick: () => void) => {
     const btn = document.createElement("button")
     btn.type = "button"
-    btn.textContent = levelLabel(lv)
-    btn.title = lv === 0 ? "모든 가지 펼치기" : `${lv}단계까지 펼치기`
-    btn.addEventListener("click", () => {
-      level = lv
-      collapsed = lv === 0 ? new Set() : collapsedForLevel(root, lv)
-      keepOpen.forEach((slug) => collapsed.delete(slug))
-      update()
-    })
-    levelEls.set(lv, btn)
+    btn.textContent = label
+    btn.title = title
+    btn.addEventListener("click", onClick)
     toolbar.appendChild(btn)
+    return btn
   }
+  for (const lv of LEVEL_BUTTONS) {
+    levelEls.set(
+      lv,
+      makeButton(levelLabel(lv), lv === 0 ? "모든 가지 펼치기" : `${lv}단계까지 펼치기`, () => {
+        applyLevel(lv)
+        update()
+      }),
+    )
+  }
+  const divider = document.createElement("span")
+  divider.className = "mindmap-divider"
+  toolbar.appendChild(divider)
+  const drillDownBtn = makeButton("Drill Down", "선택한 노드를 중심으로 보기", () => {
+    if (selected) setFocus(selected)
+  })
+  const drillUpBtn = makeButton("Drill Up", "상위 마인드맵으로 돌아가기", () => {
+    const parentSlug = ancestorsOf(root, focus.slug).pop()
+    if (parentSlug) setFocus(nodes.get(parentSlug)!)
+  })
   container.appendChild(toolbar)
+
+  // 경로(breadcrumb): 중심 노드에서 현재 중심까지의 길. 누르면 그 단계의 마인드맵으로 돌아간다
+  const crumbs = document.createElement("nav")
+  crumbs.className = "mindmap-breadcrumb"
+  crumbs.setAttribute("aria-label", "마인드맵 경로")
+  container.appendChild(crumbs)
 
   let width = 0
   let height = 0
@@ -114,9 +158,59 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`
   }
 
-  // 접힘 상태가 바뀔 때마다 배치를 다시 계산해 위치를 갱신한다
+  // 중심이 바뀌면 노드 모양(중심 노드는 크게)이 달라지므로 크기를 다시 잰다
+  function measureFocus() {
+    ;(function walk(n: MindMapNode, depth: number) {
+      const el = elements.get(n.slug)!
+      setDepthClass(el, depth)
+      el.hidden = false
+      sizes.set(n.slug, { w: el.offsetWidth, h: el.offsetHeight })
+      n.children.forEach((c) => walk(c, depth + 1))
+    })(focus, 0)
+  }
+
+  function setFocus(node: MindMapNode) {
+    focus = node
+    selected = node
+    measureFocus()
+    applyLevel(DEFAULT_LEVEL)
+    update()
+  }
+
+  function select(node: MindMapNode | null) {
+    selected = node
+    for (const [slug, el] of elements) el.classList.toggle("is-selected", slug === node?.slug)
+    drillDownBtn.disabled = !selected || selected === focus || selected.children.length === 0
+  }
+
+  function renderBreadcrumb() {
+    crumbs.replaceChildren()
+    const path = [...ancestorsOf(root, focus.slug), focus.slug].map((s) => nodes.get(s)!)
+    path.forEach((n, i) => {
+      if (i > 0) {
+        const sep = document.createElement("span")
+        sep.className = "mindmap-crumb-sep"
+        sep.textContent = "›"
+        crumbs.appendChild(sep)
+      }
+      const isLast = i === path.length - 1
+      const crumb = document.createElement(isLast ? "span" : "button")
+      crumb.className = "mindmap-crumb"
+      crumb.textContent = n.title
+      if (isLast) {
+        crumb.setAttribute("aria-current", "page")
+      } else {
+        ;(crumb as HTMLButtonElement).type = "button"
+        crumb.addEventListener("click", () => setFocus(n))
+      }
+      crumbs.appendChild(crumb)
+    })
+    crumbs.hidden = path.length === 1
+  }
+
+  // 접힘 상태나 중심이 바뀔 때마다 배치를 다시 계산해 위치를 갱신한다
   function update() {
-    const layout = computeLayout(root, { size: (n) => sizes.get(n.slug)!, collapsed })
+    const layout = computeLayout(focus, { size: (n) => sizes.get(n.slug)!, collapsed })
     const { minX, minY, maxX, maxY } = layout.bounds
     const ox = PADDING - minX
     const oy = PADDING - minY
@@ -131,23 +225,25 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
 
     for (const [slug, el] of elements) {
       const box = layout.boxes.get(slug)
+      const wasHidden = el.hidden
       el.hidden = !box
       if (!box) continue
-      el.style.left = `${box.x + ox}px`
-      el.style.top = `${box.y + oy}px`
+      // 숨어 있다가 나타나는 노드는 이전 위치에서 날아오지 않고 제자리에 바로 놓는다
+      placeWithoutTransition(el, wasHidden, box.x + ox, box.y + oy)
     }
 
     for (const [slug, btn] of toggles) {
       const box = layout.boxes.get(slug)
-      btn.hidden = !box
-      if (!box) continue
+      // 중심 노드는 양쪽으로 뻗으므로 접기 버튼을 두지 않는다(단계 버튼으로 조절한다)
+      const wasHidden = btn.hidden
+      btn.hidden = !box || box.side === "center"
+      if (!box || box.side === "center") continue
       const isCollapsed = collapsed.has(slug)
       // 버튼은 가지가 뻗는 쪽(바깥쪽) 끝에 둔다
       const size = 18
       const gap = 4
       const bx = box.side === "left" ? box.x - gap - size : box.x + box.w + gap
-      btn.style.left = `${bx + ox}px`
-      btn.style.top = `${box.y + box.h / 2 - size / 2 + oy}px`
+      placeWithoutTransition(btn, wasHidden, bx + ox, box.y + box.h / 2 - size / 2 + oy)
       btn.classList.toggle("is-collapsed", isCollapsed)
       // 접힌 상태에서는 숨은 하위 노드 개수를, 펼친 상태에서는 접기 기호를 보여준다
       btn.textContent = isCollapsed ? `${box.hiddenCount}` : "−"
@@ -164,20 +260,42 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     }
 
     for (const [lv, btn] of levelEls) btn.classList.toggle("is-active", lv === level)
+    drillUpBtn.disabled = focus === root
+    select(selected && layout.boxes.has(selected.slug) ? selected : null)
+    renderBreadcrumb()
     fit()
   }
 
   canvas.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".mindmap-toggle")
-    if (!btn) return
-    const slug = btn.dataset.slug!
-    if (collapsed.has(slug)) collapsed.delete(slug)
-    else collapsed.add(slug)
-    // 직접 접거나 펼치면 더 이상 어느 한 단계에 맞춘 상태가 아니다
-    level = null
-    update()
+    const target = e.target as HTMLElement
+    const toggle = target.closest<HTMLButtonElement>(".mindmap-toggle")
+    if (toggle) {
+      const slug = toggle.dataset.slug!
+      if (collapsed.has(slug)) collapsed.delete(slug)
+      else collapsed.add(slug)
+      // 직접 접거나 펼치면 더 이상 어느 한 단계에 맞춘 상태가 아니다
+      level = null
+      update()
+      return
+    }
+    const nodeEl = target.closest<HTMLElement>(".mindmap-node")
+    if (!nodeEl) return
+    // Ctrl/⌘/Shift 클릭은 브라우저 기본 동작(새 탭 등)에 맡기고, 일반 클릭은 선택으로 쓴다
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    e.stopPropagation()
+    select(nodes.get(nodeEl.dataset.slug!) ?? null)
   })
 
+  // 더블클릭으로도 Drill Down 할 수 있다
+  canvas.addEventListener("dblclick", (e) => {
+    const nodeEl = (e.target as HTMLElement).closest<HTMLElement>(".mindmap-node")
+    const node = nodeEl && nodes.get(nodeEl.dataset.slug!)
+    if (node && node !== focus && node.children.length > 0) setFocus(node)
+  })
+
+  measureFocus()
+  applyLevel(DEFAULT_LEVEL)
   update()
 
   const observer = new ResizeObserver(fit)

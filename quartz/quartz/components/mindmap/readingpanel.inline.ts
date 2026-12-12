@@ -11,7 +11,14 @@ interface SelectDetail {
   slug: string
   href: string
   title: string
+  /** 페이지를 처음 열 때 자동으로 고른 노드인지. 모바일에서는 이때 패널을 올리지 않는다 */
+  initial?: boolean
 }
+
+// 모바일에서 패널은 화면 아래에서 올라오는 시트다. 닫힘 → 절반 → 전체 순으로 커진다
+type Sheet = "closed" | "half" | "full"
+// 손잡이를 이만큼(px) 이상 끌어야 위·아래로 넘어간 것으로 본다
+const DRAG_THRESHOLD = 50
 
 function loadDocument(href: string): Promise<Document | null> {
   const cached = cache.get(href)
@@ -43,12 +50,57 @@ function setup() {
   const panel = document.querySelector<HTMLElement>(".reading-panel")
   if (!panel) return
 
+  let sheet: Sheet = "closed"
+  const setSheet = (next: Sheet) => {
+    sheet = next
+    panel!.dataset.sheet = next
+  }
+  setSheet("closed")
+
+  // 시트를 한 단계 키우거나(위로 끌기) 줄인다(아래로 끌기)
+  const grow = () => setSheet(sheet === "closed" ? "half" : "full")
+  const shrink = () => setSheet(sheet === "full" ? "half" : "closed")
+
+  // 시트 맨 위의 손잡이. 끌어올리면 전체 화면, 끌어내리면 줄어들고, 탭하면 절반과 전체를 오간다
+  function createHandle() {
+    const handle = document.createElement("div")
+    handle.className = "reading-panel-handle"
+    handle.setAttribute("role", "button")
+    handle.setAttribute("aria-label", "패널 크기 조절")
+    const grip = document.createElement("span")
+    handle.appendChild(grip)
+    let startY = 0
+    let dragging = false
+    handle.addEventListener("pointerdown", (e) => {
+      dragging = true
+      startY = e.clientY
+      try {
+        handle.setPointerCapture(e.pointerId)
+      } catch {
+        // 이미 끝난 포인터면 캡처할 수 없다. 끌기 자체는 계속 동작하므로 무시한다
+      }
+    })
+    const finish = (e: PointerEvent) => {
+      if (!dragging) return
+      dragging = false
+      const dy = e.clientY - startY
+      if (dy < -DRAG_THRESHOLD) grow()
+      else if (dy > DRAG_THRESHOLD) shrink()
+      else setSheet(sheet === "full" ? "half" : "full")
+    }
+    handle.addEventListener("pointerup", finish)
+    handle.addEventListener("pointercancel", () => (dragging = false))
+    return handle
+  }
+
   // 빠르게 노드를 옮길 때 이전 요청의 응답이 나중에 도착해 덮어쓰지 않도록 번호를 매긴다
   let requestId = 0
   let timer = 0
 
-  async function show({ href, title }: SelectDetail) {
+  async function show({ href, title, initial }: SelectDetail) {
     const id = ++requestId
+    // 사용자가 노드를 골랐으면 모바일에서 시트를 올린다. 처음 열 때 자동 선택에는 올리지 않는다
+    if (!initial && sheet === "closed") setSheet("half")
     panel!.classList.add("is-loading")
     const doc = await loadDocument(href)
     if (id !== requestId) return
@@ -62,8 +114,18 @@ function setup() {
     open.className = "reading-panel-open"
     open.href = href
     open.textContent = "이 노트 주소로 열기"
-    header.append(heading, open)
-    panel!.replaceChildren(header)
+    const close = document.createElement("button")
+    close.type = "button"
+    close.className = "reading-panel-close"
+    close.setAttribute("aria-label", "패널 닫기")
+    close.textContent = "×"
+    close.addEventListener("click", () => setSheet("closed"))
+    header.append(heading, open, close)
+    // 손잡이와 제목은 본문을 스크롤해도 위에 남도록 한 덩어리로 묶는다
+    const top = document.createElement("div")
+    top.className = "reading-panel-top"
+    top.append(createHandle(), header)
+    panel!.replaceChildren(top)
 
     const article = doc?.querySelector("article")
     if (!doc || !article) {

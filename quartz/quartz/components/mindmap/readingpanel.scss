@@ -109,3 +109,88 @@
     }
   }
 }
+
+// 손잡이와 닫기 버튼은 모바일 시트에서만 쓴다
+.reading-panel .reading-panel-handle,
+.reading-panel .reading-panel-close {
+  display: none;
+}
+
+// 모바일: 마인드맵이 화면을 차지하고, 노드를 누르면 읽기 패널이 아래에서 올라온다.
+// 위로 끌면 전체 화면으로 읽고, 아래로 끌면 줄어들다가 닫힌다.
+@media all and ($mobile) {
+  .mindmap-layout {
+    display: block;
+
+    & > .mindmap {
+      height: 75dvh;
+    }
+
+    & > .reading-panel {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 20;
+      height: 55dvh;
+      min-height: 0;
+      padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
+      border-width: 1px 0 0;
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.15);
+      transition:
+        transform 0.28s ease,
+        height 0.28s ease,
+        border-radius 0.28s ease;
+
+      &[data-sheet="closed"] {
+        transform: translateY(110%);
+        pointer-events: none;
+      }
+
+      &[data-sheet="full"] {
+        height: 100dvh;
+        border-radius: 0;
+      }
+    }
+  }
+
+  .reading-panel {
+    & .reading-panel-top {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--light);
+    }
+
+    & .reading-panel-handle {
+      display: flex;
+      justify-content: center;
+      padding: 0.7rem 0 0.5rem;
+      touch-action: none;
+      cursor: grab;
+
+      & span {
+        width: 2.5rem;
+        height: 0.3rem;
+        border-radius: 999px;
+        background: var(--gray);
+      }
+    }
+
+    & .reading-panel-header {
+      margin-bottom: 0.6rem;
+    }
+
+    & .reading-panel-close {
+      display: block;
+      padding: 0 0.3rem;
+      border: none;
+      background: transparent;
+      color: var(--gray);
+      font-size: 1.5rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+  }
+}

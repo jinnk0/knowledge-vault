@@ -287,12 +287,14 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   }
 
   // 사용자가 노드를 골랐을 때만 읽기 패널에 알린다. update()가 선택 표시를 다시 맞추는 것과 구분한다
-  function choose(node: MindMapNode) {
+  function choose(node: MindMapNode, initial = false) {
     select(node)
     if (!node.hasNote) return
     const href = (elements.get(node.slug) as HTMLAnchorElement).href
     document.dispatchEvent(
-      new CustomEvent("mindmap:select", { detail: { slug: node.slug, href, title: node.title } }),
+      new CustomEvent("mindmap:select", {
+        detail: { slug: node.slug, href, title: node.title, initial },
+      }),
     )
   }
 
@@ -646,7 +648,7 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   // 지금 보고 있는 노트를 처음부터 선택해 읽기 패널에 열어 둔다
   const initial = nodes.get(currentSlug)
   if (initial) {
-    choose(initial)
+    choose(initial, true)
     ensureVisible(initial.slug)
   }
 

@@ -57,9 +57,15 @@ function setup() {
   if (!panel) return
 
   let sheet: Sheet = "closed"
+  // 손잡이를 끌어 크기가 바뀌어도 "전체 화면" 버튼의 글자가 맞도록, 시트가 바뀔 때마다 함께 고친다
+  const syncOpenLabel = () => {
+    const button = panel!.querySelector<HTMLElement>(".reading-panel-open")
+    if (button) button.textContent = sheet === "full" ? "절반으로 줄이기" : "전체 화면으로 보기"
+  }
   const setSheet = (next: Sheet) => {
     sheet = next
     panel!.dataset.sheet = next
+    syncOpenLabel()
   }
   setSheet("closed")
 
@@ -131,10 +137,12 @@ function setup() {
     header.className = "reading-panel-header"
     const heading = document.createElement("h2")
     heading.textContent = title
-    const open = document.createElement("a")
+    // 노트마다 따로 열리는 글 전용 페이지는 없고, 이 노트의 주소는 지금 보는 화면과 같다.
+    // 그래서 링크 대신, 모바일에서 시트를 전체 화면과 절반 사이로 바꾸는 버튼으로 둔다
+    const open = document.createElement("button")
+    open.type = "button"
     open.className = "reading-panel-open"
-    open.href = href
-    open.textContent = "이 노트 주소로 열기"
+    open.addEventListener("click", () => setSheet(sheet === "full" ? "half" : "full"))
     const close = document.createElement("button")
     close.type = "button"
     close.className = "reading-panel-close"
@@ -147,6 +155,7 @@ function setup() {
     top.className = "reading-panel-top"
     top.append(createHandle(), header)
     panel!.replaceChildren(top)
+    syncOpenLabel()
     // 고정 헤더 높이를 스크롤 여백으로 써서, 목차·제목 링크로 이동한 제목이 헤더에 가려지지 않게 한다
     const syncTopHeight = () =>
       panel!.style.setProperty("--reading-panel-top-height", `${top.offsetHeight}px`)

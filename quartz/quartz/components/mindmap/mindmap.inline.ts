@@ -11,10 +11,13 @@ const MAX_FIT_SCALE = 1.25
 // 사용자가 직접 확대·축소할 수 있는 범위
 const MIN_SCALE = 0.15
 const MAX_SCALE = 3
-// 처음 열었을 때 보여줄 단계. 노트가 많아도 전체 구조가 한눈에 들어오도록 2단계까지만 펼친다
-const DEFAULT_LEVEL = 2
-// 단계 버튼. 0은 "전체 펼치기"를 뜻한다
-const LEVEL_BUTTONS = [1, 2, 3, 0]
+// 화면에 전체를 맞췄을 때 글자가 이 배율 이상으로 읽히는 가장 깊은 단계까지 자동으로 펼친다
+const READABLE_FIT = 0.8
+// 확대·축소에 따른 자동 단계 조절: 이 배율 이상으로 확대하면 한 단계 더 펼치고, 이 배율 이하로 축소하면 한 단계 접는다.
+// 단계가 바뀔 때는 늘어난(줄어든) 내용만큼 배율을 되돌려, 같은 자리에서 자연스럽게 이어 보이게 한다
+const ZOOM_IN_SCALE = 1.25
+const ZOOM_OUT_SCALE = 0.5
+const LEVEL_RESCALE = 0.7
 // 버튼으로 확대·축소할 때의 배율
 const ZOOM_STEP = 1.2
 // 방향키로 옮긴 선택이 화면 가장자리에 이만큼 가까워지면 화면을 따라 옮긴다
@@ -75,8 +78,8 @@ function createNodeElement(node: MindMapNode, depth: number, currentSlug: FullSl
   return el
 }
 
-function levelLabel(level: number) {
-  return level === 0 ? "전체" : `${level}단계`
+function treeDepth(node: MindMapNode): number {
+  return node.children.length === 0 ? 0 : 1 + Math.max(...node.children.map(treeDepth))
 }
 
 function placeWithoutTransition(el: HTMLElement, instant: boolean, left: number, top: number) {
@@ -152,20 +155,46 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
 
   const sizes = new Map<string, { w: number; h: number }>()
 
-  // 현재 보고 있는 마인드맵의 중심. Drill Down하면 선택한 노드가 중심이 된다
+  // 현재 보고 있는 마인드맵의 중심. "이 가지만 보기"를 누르면 선택한 노드가 중심이 된다
   let focus = root
   let selected: MindMapNode | null = null
-  let level: number | null = DEFAULT_LEVEL
+  // 자동 단계 조절 중이면 현재 단계, 가지를 직접 접고 펼친 뒤에는 null(확대·축소가 단계를 바꾸지 않는다)
+  let level: number | null = null
   let collapsed = new Set<string>()
   let layout: Layout | null = null
   let offset = { x: 0, y: 0 }
   // 현재 노트까지 가는 길은 접히지 않게 해서, 현재 위치가 항상 보이게 한다
   const keepOpen = new Set(ancestorsOf(root, currentSlug))
 
+  function collapsedAt(lv: number) {
+    const set = collapsedForLevel(focus, lv)
+    keepOpen.forEach((slug) => set.delete(slug))
+    return set
+  }
+
   function applyLevel(lv: number) {
     level = lv
-    collapsed = lv === 0 ? new Set() : collapsedForLevel(focus, lv)
-    keepOpen.forEach((slug) => collapsed.delete(slug))
+    collapsed = collapsedAt(lv)
+  }
+
+  // 그 단계로 펼쳤을 때, 전체를 화면에 맞추면 어느 정도 크기로 보이는지
+  function fitScaleAt(lv: number) {
+    const { bounds } = computeLayout(focus, {
+      size: (n) => sizes.get(n.slug)!,
+      collapsed: collapsedAt(lv),
+    })
+    const w = bounds.maxX - bounds.minX + PADDING * 2
+    const h = bounds.maxY - bounds.minY + PADDING * 2
+    return Math.min(viewport.clientWidth / w, viewport.clientHeight / h)
+  }
+
+  // 화면 크기에 맞는 단계: 글자가 읽히는 크기로 전체가 들어오는 가장 깊은 단계
+  function autoLevel() {
+    if (!viewport.clientWidth || !viewport.clientHeight) return 2
+    for (let lv = treeDepth(focus); lv > 1; lv--) {
+      if (fitScaleAt(lv) >= READABLE_FIT) return lv
+    }
+    return 1
   }
 
   // ---- 화면 이동·확대 ------------------------------------------------------
@@ -208,6 +237,59 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     view = { scale, tx: cx - (cx - view.tx) * ratio, ty: cy - (cy - view.ty) * ratio }
     userMoved = true
     applyView()
+    stepLevel(cx, cy)
+  }
+
+  // 확대하면 더 자세히, 축소하면 더 간략히: 배율에 따라 펼친 단계를 한 칸씩 바꾼다
+  function stepLevel(cx: number, cy: number) {
+    if (level === null || !layout) return
+    let next = level
+    let scale = view.scale
+    if (view.scale >= ZOOM_IN_SCALE && level < treeDepth(focus)) {
+      next = level + 1
+      scale = view.scale * LEVEL_RESCALE
+    } else if (view.scale <= ZOOM_OUT_SCALE && level > 1) {
+      next = level - 1
+      scale = view.scale / LEVEL_RESCALE
+    }
+    if (next === level) return
+
+    // 단계가 바뀌어도 (cx, cy)에서 가장 가까운 노드가 화면의 같은 자리에 머물게 한다
+    const after = computeLayout(focus, {
+      size: (n) => sizes.get(n.slug)!,
+      collapsed: collapsedAt(next),
+    })
+    const centerOf = (
+      box: { x: number; y: number; w: number; h: number },
+      o = offset,
+      v = view,
+    ) => ({
+      x: (box.x + box.w / 2 + o.x) * v.scale + v.tx,
+      y: (box.y + box.h / 2 + o.y) * v.scale + v.ty,
+    })
+    let anchor: string | null = null
+    let best = Infinity
+    for (const [slug, box] of layout.boxes) {
+      if (!after.boxes.has(slug)) continue
+      const c = centerOf(box)
+      const d = Math.hypot(c.x - cx, c.y - cy)
+      if (d < best) {
+        best = d
+        anchor = slug
+      }
+    }
+    const before = anchor ? centerOf(layout.boxes.get(anchor)!) : null
+
+    applyLevel(next)
+    update(false)
+    const box = anchor ? layout?.boxes.get(anchor) : null
+    if (box && before) {
+      const moved = centerOf(box, offset, { ...view, scale, tx: 0, ty: 0 })
+      view = { scale, tx: before.x - moved.x, ty: before.y - moved.y }
+    } else {
+      view = { ...view, scale }
+    }
+    applyView()
   }
 
   function zoomAtCenter(factor: number) {
@@ -219,7 +301,6 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   toolbar.className = "mindmap-toolbar"
   toolbar.setAttribute("role", "group")
   toolbar.setAttribute("aria-label", "마인드맵 도구")
-  const levelEls = new Map<number, HTMLButtonElement>()
   const makeButton = (label: string, title: string, onClick: () => void) => {
     const btn = document.createElement("button")
     btn.type = "button"
@@ -229,35 +310,23 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     toolbar.appendChild(btn)
     return btn
   }
-  const makeDivider = () => {
-    const divider = document.createElement("span")
-    divider.className = "mindmap-divider"
-    toolbar.appendChild(divider)
-  }
-  for (const lv of LEVEL_BUTTONS) {
-    levelEls.set(
-      lv,
-      makeButton(levelLabel(lv), lv === 0 ? "모든 가지 펼치기" : `${lv}단계까지 펼치기`, () => {
-        applyLevel(lv)
-        update(true)
-      }),
-    )
-  }
-  makeDivider()
-  const drillDownBtn = makeButton("Drill Down", "선택한 노드를 중심으로 보기", () => {
-    if (selected) setFocus(selected)
-  })
-  const drillUpBtn = makeButton("Drill Up", "상위 마인드맵으로 돌아가기", () => {
+  makeButton("−", "축소 (-)", () => zoomAtCenter(1 / ZOOM_STEP))
+  makeButton("+", "확대 (+)", () => zoomAtCenter(ZOOM_STEP))
+  makeButton("화면 맞춤", "화면에 맞는 크기와 단계로 되돌립니다 (0)", () => fitToScreen())
+  // 가지를 좁혀 볼 때만 필요한 버튼은 해당될 때만 나타난다
+  const drillDownBtn = makeButton(
+    "이 가지만 보기",
+    "선택한 노드와 그 하위만 크게 봅니다 (더블클릭)",
+    () => {
+      if (selected) setFocus(selected)
+    },
+  )
+  const drillUpBtn = makeButton("‹ 상위 가지", "한 단계 위의 가지로 돌아갑니다", () => {
     const parentSlug = ancestorsOf(root, focus.slug).pop()
     if (parentSlug) setFocus(nodes.get(parentSlug)!)
   })
-  makeDivider()
-  makeButton("−", "축소 (-)", () => zoomAtCenter(1 / ZOOM_STEP))
-  makeButton("+", "확대 (+)", () => zoomAtCenter(ZOOM_STEP))
-  makeButton("맞추기", "화면에 맞추기 (0)", () => {
-    userMoved = false
-    fit()
-  })
+  drillDownBtn.hidden = true
+  drillUpBtn.hidden = true
   // 도구 모음과 경로는 한 오버레이에 세로로 쌓는다. 좁은 화면에서 도구 모음이 여러 줄이 되어도
   // 경로가 그 아래로 밀려나 서로 겹치지 않는다.
   const overlay = document.createElement("div")
@@ -286,9 +355,15 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     focus = node
     selected = node
     measureFocus()
-    applyLevel(DEFAULT_LEVEL)
+    applyLevel(autoLevel())
     update(true)
     choose(node)
+  }
+
+  // 화면에 맞는 단계로 다시 정하고, 전체가 보이도록 크기와 위치를 맞춘다
+  function fitToScreen() {
+    applyLevel(autoLevel())
+    update(true)
   }
 
   // 사용자가 노드를 골랐을 때만 읽기 패널에 알린다. update()가 선택 표시를 다시 맞추는 것과 구분한다
@@ -306,7 +381,7 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   function select(node: MindMapNode | null) {
     selected = node
     for (const [slug, el] of elements) el.classList.toggle("is-selected", slug === node?.slug)
-    drillDownBtn.disabled = !selected || selected === focus || selected.children.length === 0
+    drillDownBtn.hidden = !selected || selected === focus || selected.children.length === 0
   }
 
   function renderBreadcrumb() {
@@ -387,8 +462,7 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
       group.appendChild(path)
     }
 
-    for (const [lv, btn] of levelEls) btn.classList.toggle("is-active", lv === level)
-    drillUpBtn.disabled = focus === root
+    drillUpBtn.hidden = focus === root
     select(selected && layout.boxes.has(selected.slug) ? selected : null)
     renderBreadcrumb()
     hidePreview()
@@ -496,7 +570,7 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     }
   })
 
-  // 더블클릭으로도 Drill Down 할 수 있다
+  // 노드를 더블클릭하면 그 가지만 크게 본다
   canvas.addEventListener("dblclick", (e) => {
     const nodeEl = (e.target as HTMLElement).closest<HTMLElement>(".mindmap-node")
     const node = nodeEl && nodes.get(nodeEl.dataset.slug!)
@@ -618,8 +692,7 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
         break
       case "0":
         e.preventDefault()
-        userMoved = false
-        fit()
+        fitToScreen()
         break
     }
   })
@@ -658,7 +731,7 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   window.addCleanup(() => document.removeEventListener("reading-panel:open", onOpen))
 
   measureFocus()
-  applyLevel(DEFAULT_LEVEL)
+  applyLevel(autoLevel())
   update(true)
   // 지금 보고 있는 노트를 처음부터 선택해 읽기 패널에 열어 둔다
   const initial = nodes.get(currentSlug)
@@ -668,7 +741,18 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     choose(initial, true, window.location.hash)
   }
 
-  const observer = new ResizeObserver(refitIfAuto)
+  // 창 크기나 브라우저 배율이 바뀌면, 직접 옮기지 않은 경우에 한해 화면에 맞는 단계로 다시 맞춘다
+  const observer = new ResizeObserver(() => {
+    if (!userMoved && level !== null) {
+      const lv = autoLevel()
+      if (lv !== level) {
+        applyLevel(lv)
+        update(true)
+        return
+      }
+    }
+    refitIfAuto()
+  })
   observer.observe(viewport)
   window.addCleanup(() => observer.disconnect())
 }

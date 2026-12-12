@@ -24,6 +24,7 @@ jobs:
         with:
           # created-modified-date 플러그인이 git 히스토리에서 날짜를 읽으므로 전체 히스토리가 필요하다
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4

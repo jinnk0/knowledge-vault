@@ -6,6 +6,8 @@ Inbox.md
 
 # Obsidian 워크스페이스/휴지통 (기기마다 달라서 굳이 동기화할 필요 없음)
 .obsidian/workspace*
+# 플러그인 코드와 개인 세션 상태(data.json)는 기기마다 설치·생성되므로 추적하지 않음
+.obsidian/plugins/
 .trash/
 
 # Quartz 빌드 산출물 / 의존성

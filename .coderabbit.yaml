@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#
+# 이 레포는 대부분 지식 노트(.md)이고, 코드는 quartz/ 안의 사이트 생성 도구뿐이다.
+# 그래서 노트·Obsidian 설정·빌드 산출물은 리뷰에서 빼고 사이트 코드만 본다.
+language: ko-KR
+
+reviews:
+  # chill: 확실한 문제 위주로 지적한다 (assertive보다 코멘트가 적다)
+  profile: chill
+  # 병합을 막는 'Request changes'는 쓰지 않고 코멘트만 남긴다 (병합은 직접 판단)
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+
+  path_filters:
+    - "!**/*.md"
+    - "!.obsidian/**"
+    - "!attachments/**"
+    - "!quartz/node_modules/**"
+    - "!quartz/public/**"
+    - "!quartz/.quartz/**"
+    - "!quartz/docs/**"
+    - "!quartz/package-lock.json"
+    - "!quartz/tsconfig.tsbuildinfo"
+
+  path_instructions:
+    - path: "quartz/**/*.{ts,tsx}"
+      instructions: |
+        - Prettier 규칙(세미콜론 없음, 들여쓰기 2칸, 한 줄 100자, trailing comma all)을 따른다.
+        - TypeScript strict 모드이고 noUnusedLocals/noUnusedParameters가 켜져 있다. 쓰지 않는 값이 남지 않았는지 본다.
+        - Preact 기반 JSX(jsxImportSource: preact)다. React 전용 API를 쓰지 않았는지 본다.
+        - Quartz는 SPA 네비게이션을 쓴다. 페이지 이동(nav 이벤트) 뒤에도 동작하는지, 이벤트 리스너가 중복 등록·누수되지 않는지 확인한다.
+        - 주석은 한국어로, 무엇이 아니라 왜 그렇게 했는지를 설명하는 기존 스타일을 유지한다.
+    - path: "quartz/**/*.scss"
+      instructions: |
+        - 색과 폰트는 하드코딩하지 않고 Quartz 테마 변수(라이트·다크 모드 대응)를 쓴다.
+        - 모바일 화면과 다크 모드에서 깨지지 않는지 확인한다.
+    - path: "quartz/quartz.config.yaml"
+      instructions: |
+        - 플러그인의 layout(position, priority, condition) 변경이 다른 페이지 타입(content, folder, 404 등)에 의도치 않은 영향을 주지 않는지 확인한다.
+    - path: ".github/workflows/**"
+      instructions: |
+        - master push 시 GitHub Pages로 배포되는 워크플로다. 권한 범위와 배포 조건이 의도치 않게 넓어지지 않았는지 확인한다.

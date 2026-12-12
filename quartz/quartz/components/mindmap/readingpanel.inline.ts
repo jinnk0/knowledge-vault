@@ -137,19 +137,27 @@ function setup() {
     header.className = "reading-panel-header"
     const heading = document.createElement("h2")
     heading.textContent = title
-    // 노트마다 따로 열리는 글 전용 페이지는 없고, 이 노트의 주소는 지금 보는 화면과 같다.
-    // 그래서 링크 대신, 모바일에서 시트를 전체 화면과 절반 사이로 바꾸는 버튼으로 둔다
+    // 마인드맵에서 노드를 골라도 주소 표시줄은 그대로라, 이 노트의 주소는 링크로 따로 남겨 둔다
+    // (새 탭으로 열거나 주소를 복사할 때 쓴다)
+    const link = document.createElement("a")
+    link.className = "reading-panel-link"
+    link.href = href
+    link.textContent = "이 노트 주소로 열기"
+    // 모바일에서는 시트를 전체 화면과 절반 사이로 바꾸는 버튼도 함께 둔다
     const open = document.createElement("button")
     open.type = "button"
     open.className = "reading-panel-open"
     open.addEventListener("click", () => setSheet(sheet === "full" ? "half" : "full"))
+    const actions = document.createElement("span")
+    actions.className = "reading-panel-actions"
+    actions.append(link, open)
     const close = document.createElement("button")
     close.type = "button"
     close.className = "reading-panel-close"
     close.setAttribute("aria-label", "패널 닫기")
     close.textContent = "×"
     close.addEventListener("click", () => setSheet("closed"))
-    header.append(heading, open, close)
+    header.append(heading, actions, close)
     // 손잡이와 제목은 본문을 스크롤해도 위에 남도록 한 덩어리로 묶는다
     const top = document.createElement("div")
     top.className = "reading-panel-top"
@@ -217,7 +225,7 @@ function setup() {
   // 패널 안 링크: 같은 사이트의 노트는 페이지 이동 대신 마인드맵에서 그 노드를 선택해 연다
   const onClick = (e: MouseEvent) => {
     const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href]")
-    if (!link || link.classList.contains("reading-panel-open")) return
+    if (!link || link.classList.contains("reading-panel-link")) return
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) {
       // 수정자 클릭은 기본 동작(새 탭 등)에 맡기되, SPA 라우터가 가로채지 못하게 전파만 끊는다
       e.stopPropagation()

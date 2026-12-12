@@ -147,9 +147,15 @@ function setup() {
   if (!panel) return
 
   let sheet: Sheet = "closed"
+  // 손잡이를 끌어 크기가 바뀌어도 "전체 화면" 버튼의 글자가 맞도록, 시트가 바뀔 때마다 함께 고친다
+  const syncOpenLabel = () => {
+    const button = panel!.querySelector<HTMLElement>(".reading-panel-open")
+    if (button) button.textContent = sheet === "full" ? "절반으로 줄이기" : "전체 화면으로 보기"
+  }
   const setSheet = (next: Sheet) => {
     sheet = next
     panel!.dataset.sheet = next
+    syncOpenLabel()
   }
   setSheet("closed")
 
@@ -221,17 +227,27 @@ function setup() {
     header.className = "reading-panel-header"
     const heading = document.createElement("h2")
     heading.textContent = title
-    const open = document.createElement("a")
+    // 마인드맵에서 노드를 골라도 주소 표시줄은 그대로라, 이 노트의 주소는 링크로 따로 남겨 둔다
+    // (새 탭으로 열거나 주소를 복사할 때 쓴다)
+    const link = document.createElement("a")
+    link.className = "reading-panel-link"
+    link.href = href
+    link.textContent = "이 노트 주소로 열기"
+    // 모바일에서는 시트를 전체 화면과 절반 사이로 바꾸는 버튼도 함께 둔다
+    const open = document.createElement("button")
+    open.type = "button"
     open.className = "reading-panel-open"
-    open.href = href
-    open.textContent = "이 노트 주소로 열기"
+    open.addEventListener("click", () => setSheet(sheet === "full" ? "half" : "full"))
+    const actions = document.createElement("span")
+    actions.className = "reading-panel-actions"
+    actions.append(link, open)
     const close = document.createElement("button")
     close.type = "button"
     close.className = "reading-panel-close"
     close.setAttribute("aria-label", "패널 닫기")
     close.textContent = "×"
     close.addEventListener("click", () => setSheet("closed"))
-    header.append(heading, open, close)
+    header.append(heading, actions, close)
     // 손잡이와 제목은 본문을 스크롤해도 위에 남도록 한 덩어리로 묶는다
     const top = document.createElement("div")
     top.className = "reading-panel-top"
@@ -239,6 +255,7 @@ function setup() {
     disposeMermaid?.()
     disposeMermaid = undefined
     panel!.replaceChildren(top)
+    syncOpenLabel()
     // 고정 헤더 높이를 스크롤 여백으로 써서, 목차·제목 링크로 이동한 제목이 헤더에 가려지지 않게 한다
     const syncTopHeight = () =>
       panel!.style.setProperty("--reading-panel-top-height", `${top.offsetHeight}px`)
@@ -301,7 +318,7 @@ function setup() {
   // 패널 안 링크: 같은 사이트의 노트는 페이지 이동 대신 마인드맵에서 그 노드를 선택해 연다
   const onClick = (e: MouseEvent) => {
     const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href]")
-    if (!link || link.classList.contains("reading-panel-open")) return
+    if (!link || link.classList.contains("reading-panel-link")) return
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) {
       // 수정자 클릭은 기본 동작(새 탭 등)에 맡기되, SPA 라우터가 가로채지 못하게 전파만 끊는다
       e.stopPropagation()

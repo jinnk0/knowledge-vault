@@ -47,9 +47,32 @@
       font-size: 1.3rem;
     }
 
-    & .reading-panel-open {
+    & .reading-panel-actions {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.8rem;
+    }
+
+    & .reading-panel-link {
       font-size: 0.8rem;
       white-space: nowrap;
+    }
+
+    // 모바일 시트에서만 쓰는 버튼이다. 데스크톱 패널은 늘 보이는 크기라 필요 없다
+    & .reading-panel-open {
+      display: none;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--secondary);
+      font: inherit;
+      font-size: 0.8rem;
+      white-space: nowrap;
+      cursor: pointer;
+
+      @media all and ($mobile) {
+        display: inline;
+      }
     }
   }
 

@@ -107,10 +107,10 @@ li.section-li > .section {
           white-space: nowrap;
         }
         // 검색창과 테마 버튼은 이름 없는 div 둘을 담은 .flex-component 안에 있다.
-        // 가로 줄로 올라오면서 폭에 여유가 생겼으므로, 이 묶음이 남는 폭을 쓰되 너무 넓어지지 않게 하고
-        // 그 안에서 검색창이 늘어나게 한다.
+        // 이 묶음의 폭을 고정해 두고 그 안에서 검색창이 늘어나게 하면, 테마 버튼이 검색창 바로 옆에 붙는다.
+        // (Quartz 기본값 max-width: 14rem이 남아 있으면 검색창이 늘어나지 않고 버튼만 멀리 밀려난다)
         & .flex-component {
-          flex: 0 1 36rem;
+          flex: 0 1 30rem;
           min-width: 0;
 
           & > :has(> .search) {
@@ -120,6 +120,7 @@ li.section-li > .section {
 
           & .search {
             width: 100%;
+            max-width: none;
           }
         }
       }

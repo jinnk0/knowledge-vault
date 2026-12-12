@@ -46,6 +46,17 @@ describe("buildMindMapTree", () => {
     assert.deepStrictEqual(titles(misc.children), ["메모"])
   })
 
+  test("가상 폴더의 slug는 같은 이름의 일반 노트와 겹치지 않는다", () => {
+    const root = buildMindMapTree([
+      { slug: "a", title: "a 노트" },
+      { slug: "a/child", title: "child" },
+    ])
+    const slugs = root.children.map((n) => n.slug)
+    assert.strictEqual(new Set(slugs).size, slugs.length)
+    const note = root.children.find((n) => n.hasNote)!
+    assert.strictEqual(note.slug, "a")
+  })
+
   test("미리보기는 공백을 정리하고 길면 잘라낸다", () => {
     const root = buildMindMapTree([
       { slug: "index", title: "x" },

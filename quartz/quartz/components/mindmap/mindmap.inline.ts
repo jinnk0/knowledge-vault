@@ -287,13 +287,13 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   }
 
   // 사용자가 노드를 골랐을 때만 읽기 패널에 알린다. update()가 선택 표시를 다시 맞추는 것과 구분한다
-  function choose(node: MindMapNode, initial = false) {
+  function choose(node: MindMapNode, initial = false, hash = "") {
     select(node)
     if (!node.hasNote) return
     const href = (elements.get(node.slug) as HTMLAnchorElement).href
     document.dispatchEvent(
       new CustomEvent("mindmap:select", {
-        detail: { slug: node.slug, href, title: node.title, initial },
+        detail: { slug: node.slug, href, title: node.title, initial, hash },
       }),
     )
   }
@@ -470,8 +470,12 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     }
     const nodeEl = target.closest<HTMLElement>(".mindmap-node")
     if (!nodeEl) return
-    // Ctrl/⌘/Shift 클릭은 브라우저 기본 동작(새 탭 등)에 맡기고, 일반 클릭은 선택으로 쓴다
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    // Ctrl/⌘/Shift 클릭은 브라우저 기본 동작(새 탭 등)에 맡기고, 일반 클릭은 선택으로 쓴다.
+    // Quartz SPA 라우터는 Shift·Alt 클릭을 가로채 현재 탭에서 이동시키므로 전파만 끊는다.
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+      e.stopPropagation()
+      return
+    }
     e.preventDefault()
     e.stopPropagation()
     const node = nodes.get(nodeEl.dataset.slug!) ?? null
@@ -583,8 +587,10 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
         if (selected) toggleCollapse(selected)
         break
       case "Enter": {
-        // 선택한 노트 열기 (링크가 있는 노드만)
-        const el = selected && elements.get(selected.slug)
+        // 노트 열기 (링크가 있는 노드만). Tab으로 포커스한 노드가 있으면 선택된 노드보다 우선한다
+        const focused = (e.target as HTMLElement).closest<HTMLElement>(".mindmap-node")
+        const slug = focused?.dataset.slug ?? selected?.slug
+        const el = slug ? elements.get(slug) : null
         if (el instanceof HTMLAnchorElement) {
           e.preventDefault()
           window.spaNavigate(new URL(el.href, window.location.toString()))
@@ -618,7 +624,7 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     if (el instanceof HTMLAnchorElement) pathToSlug.set(normalizePath(el.pathname), slug)
   }
 
-  function reveal(node: MindMapNode) {
+  function reveal(node: MindMapNode, hash: string) {
     // 선택하려는 노드가 현재 중심의 가지 밖이면 전체 마인드맵으로 돌아간다
     if (!layout?.boxes.has(node.slug) && !isInside(focus, node.slug)) {
       focus = root
@@ -628,16 +634,18 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
     for (const slug of ancestorsOf(root, node.slug)) collapsed.delete(slug)
     level = null
     update(false)
-    choose(node)
+    // 노드를 찾는 데는 경로만 쓰지만, 링크가 가리킨 제목(#fragment)은 패널까지 전해야 한다
+    choose(node, false, hash)
     ensureVisible(node.slug)
   }
 
   const onOpen = (e: Event) => {
     const href = (e as CustomEvent<{ href: string }>).detail.href
-    const slug = pathToSlug.get(normalizePath(new URL(href).pathname))
+    const url = new URL(href)
+    const slug = pathToSlug.get(normalizePath(url.pathname))
     const node = slug ? nodes.get(slug) : null
-    if (node) reveal(node)
-    else window.spaNavigate(new URL(href))
+    if (node) reveal(node, url.hash)
+    else window.spaNavigate(url)
   }
   document.addEventListener("reading-panel:open", onOpen)
   window.addCleanup(() => document.removeEventListener("reading-panel:open", onOpen))
@@ -648,10 +656,8 @@ function render(container: HTMLElement, root: MindMapNode, currentSlug: FullSlug
   // 지금 보고 있는 노트를 처음부터 선택해 읽기 패널에 열어 둔다
   const initial = nodes.get(currentSlug)
   if (initial) {
+    // 처음에는 맞춤 보기가 전체를 화면에 넣으므로, 화면을 따로 옮기면 오히려 한쪽으로 밀린다
     choose(initial, true)
-    // 처음에는 맞춤 보기가 전체를 화면에 넣으므로, 여기서 화면을 옮기면 오히려 한쪽으로 밀린다.
-    // 기본 펼침 단계 밖에 있는 노트만 보이게 옮긴다.
-    if (!layout?.boxes.has(initial.slug)) ensureVisible(initial.slug)
   }
 
   const observer = new ResizeObserver(refitIfAuto)

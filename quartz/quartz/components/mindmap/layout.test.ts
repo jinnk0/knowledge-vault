@@ -89,10 +89,12 @@ describe("computeLayout", () => {
 
 describe("linkPath", () => {
   test("같은 부모의 선은 출발점이 서로 다르다", () => {
-    const { links } = computeLayout(n("index", [n("a"), n("b"), n("c")]), { size })
+    // 한쪽에 연결선이 두 개 이상 생기도록 잎을 네 개로 둔다
+    const { links } = computeLayout(n("index", [n("a"), n("b"), n("c"), n("d")]), { size })
     const starts = links
-      .filter((l) => l.child.side === "right")
+      .filter((l) => l.child.side === "left")
       .map((l) => linkPath(l).split(" ").slice(1, 3).join(","))
+    assert.ok(starts.length >= 2)
     assert.strictEqual(new Set(starts).size, starts.length)
   })
 })

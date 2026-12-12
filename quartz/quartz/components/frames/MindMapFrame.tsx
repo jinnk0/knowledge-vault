@@ -40,7 +40,8 @@ export const MindMapFrame: PageFrame = {
           {mindmaps.map((MindMapComponent) => (
             <MindMapComponent {...componentData} />
           ))}
-          <div class="mindmap-static">
+          {/* inert: 화면에서 숨긴 영역의 링크가 Tab 순서에 끼어들지 않게 한다. HTML 내용은 그대로 남는다 */}
+          <div class="mindmap-static" {...{ inert: true }}>
             <div class="page-header">
               <Header {...componentData}>
                 {header.map((HeaderComponent) => (

@@ -78,8 +78,9 @@ export function buildMindMapTree(entries: IndexEntry[]): MindMapNode {
   function ensureFolder(path: string): MindMapNode {
     const existing = folders.get(path)
     if (existing) return existing
+    // 같은 이름의 일반 노트(예: a.md)와 slug가 겹치지 않도록 폴더 대표 노트의 주소 형식을 쓴다
     const node: MindMapNode = {
-      slug: path,
+      slug: `${path}/${FOLDER_NOTE}`,
       title: path.split("/").pop() ?? path,
       hasNote: false,
       preview: "",

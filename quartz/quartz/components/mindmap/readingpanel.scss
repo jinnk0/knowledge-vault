@@ -142,15 +142,25 @@
       padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
       border-width: 1px 0 0;
       border-radius: 16px 16px 0 0;
-      box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.15);
+      // 패딩과 테두리가 100dvh에 더해져 패널이 화면 위로 벗어나지 않도록
+      box-sizing: border-box;
+      box-shadow: 0 -6px 24px color-mix(in srgb, var(--dark) 18%, transparent);
       transition:
         transform 0.28s ease,
         height 0.28s ease,
-        border-radius 0.28s ease;
+        border-radius 0.28s ease,
+        visibility 0s;
 
       &[data-sheet="closed"] {
         transform: translateY(110%);
         pointer-events: none;
+        // 화면 밖에 있는 링크·버튼이 Tab으로 포커스되지 않게 한다. 내려가는 동작이 끝난 뒤에 숨긴다
+        visibility: hidden;
+        transition:
+          transform 0.28s ease,
+          height 0.28s ease,
+          border-radius 0.28s ease,
+          visibility 0s linear 0.28s;
       }
 
       &[data-sheet="full"] {
@@ -171,7 +181,10 @@
     & .reading-panel-handle {
       display: flex;
       justify-content: center;
+      width: 100%;
       padding: 0.7rem 0 0.5rem;
+      border: none;
+      background: transparent;
       touch-action: none;
       cursor: grab;
 

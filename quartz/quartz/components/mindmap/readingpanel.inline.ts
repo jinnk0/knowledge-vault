@@ -13,6 +13,8 @@ interface SelectDetail {
   title: string
   /** 페이지를 처음 열 때 자동으로 고른 노드인지. 모바일에서는 이때 패널을 올리지 않는다 */
   initial?: boolean
+  /** 패널 안 링크가 가리킨 제목(#fragment). 본문을 그린 뒤 그 위치로 이동한다 */
+  hash?: string
 }
 
 // 모바일에서 패널은 화면 아래에서 올라오는 시트다. 닫힘 → 절반 → 전체 순으로 커진다
@@ -33,6 +35,10 @@ function loadDocument(href: string): Promise<Document | null> {
     })
     .catch(() => null)
   cache.set(href, request)
+  // 일시적인 네트워크 오류나 503을 기억해 두면 복구된 뒤에도 다시 시도하지 못하므로, 실패는 캐시에서 뺀다
+  void request.then((doc) => {
+    if (!doc && cache.get(href) === request) cache.delete(href)
+  })
   return request
 }
 
@@ -63,14 +69,17 @@ function setup() {
 
   // 시트 맨 위의 손잡이. 끌어올리면 전체 화면, 끌어내리면 줄어들고, 탭하면 절반과 전체를 오간다
   function createHandle() {
-    const handle = document.createElement("div")
+    // 네이티브 버튼이라 Tab 포커스와 Enter·Space 조작이 기본으로 된다
+    const handle = document.createElement("button")
+    handle.type = "button"
     handle.className = "reading-panel-handle"
-    handle.setAttribute("role", "button")
     handle.setAttribute("aria-label", "패널 크기 조절")
     const grip = document.createElement("span")
     handle.appendChild(grip)
     let startY = 0
     let dragging = false
+    // 끌어서 크기를 바꾼 뒤에 이어서 발생하는 click은 탭(토글)으로 처리하지 않는다
+    let dragged = false
     handle.addEventListener("pointerdown", (e) => {
       dragging = true
       startY = e.clientY
@@ -84,12 +93,21 @@ function setup() {
       if (!dragging) return
       dragging = false
       const dy = e.clientY - startY
-      if (dy < -DRAG_THRESHOLD) grow()
-      else if (dy > DRAG_THRESHOLD) shrink()
-      else setSheet(sheet === "full" ? "half" : "full")
+      if (dy < -DRAG_THRESHOLD) {
+        dragged = true
+        grow()
+      } else if (dy > DRAG_THRESHOLD) {
+        dragged = true
+        shrink()
+      }
     }
     handle.addEventListener("pointerup", finish)
     handle.addEventListener("pointercancel", () => (dragging = false))
+    // 탭(포인터)과 키보드(Enter·Space) 모두 click으로 들어와 절반과 전체를 오간다
+    handle.addEventListener("click", () => {
+      if (dragged) dragged = false
+      else setSheet(sheet === "full" ? "half" : "full")
+    })
     return handle
   }
 
@@ -97,7 +115,7 @@ function setup() {
   let requestId = 0
   let timer = 0
 
-  async function show({ href, title, initial }: SelectDetail) {
+  async function show({ href, title, initial, hash }: SelectDetail) {
     const id = ++requestId
     // 사용자가 노드를 골랐으면 모바일에서 시트를 올린다. 처음 열 때 자동 선택에는 올리지 않는다
     if (!initial && sheet === "closed") setSheet("half")
@@ -152,6 +170,11 @@ function setup() {
     )
     if (backlinks) panel!.appendChild(backlinks)
     panel!.scrollTop = 0
+    // 다른 노트의 특정 제목을 가리킨 링크였다면 본문이 들어간 뒤 그 제목으로 이동한다
+    if (hash && hash.length > 1) {
+      const target = body.querySelector(`[id="${CSS.escape(decodeURIComponent(hash.slice(1)))}"]`)
+      target?.scrollIntoView({ block: "start" })
+    }
   }
 
   const onSelect = (e: Event) => {
@@ -166,7 +189,11 @@ function setup() {
   const onClick = (e: MouseEvent) => {
     const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href]")
     if (!link || link.classList.contains("reading-panel-open")) return
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) {
+      // 수정자 클릭은 기본 동작(새 탭 등)에 맡기되, SPA 라우터가 가로채지 못하게 전파만 끊는다
+      e.stopPropagation()
+      return
+    }
     const rawHref = link.getAttribute("href") ?? ""
     // Quartz의 SPA 라우터는 window에서 모든 링크 클릭을 받아 페이지를 이동시킨다.
     // 패널 안에서 처리하는 링크는 그곳까지 올라가지 않게 전파를 끊어야 한다.
@@ -190,6 +217,8 @@ function setup() {
 
   window.addCleanup(() => {
     window.clearTimeout(timer)
+    // 이동 전에 시작한 요청이 끝나 새 페이지의 패널을 덮어쓰지 않도록 무효화한다
+    requestId++
     document.removeEventListener("mindmap:select", onSelect)
     panel.removeEventListener("click", onClick)
   })

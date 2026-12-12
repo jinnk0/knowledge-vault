@@ -284,7 +284,7 @@
     border: 1px solid var(--lightgray);
     border-radius: 8px;
     background: var(--light);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--dark) 14%, transparent);
     font-size: 0.8rem;
     pointer-events: none;
 

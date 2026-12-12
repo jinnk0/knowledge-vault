@@ -1,10 +1,10 @@
 ---
 created: 2026-12-11
-tags: [캐시, 캐시활용전략]
+tags: [캐시, 캐시활용전략, 읽기전략]
 publish: true
 ---
 
-Read Through는 [[캐시/캐시 활용 전략/캐시 활용 전략.md|캐시 활용 전략]] 중 읽기 전략으로, 애플리케이션은 캐시에만 요청하고, 캐시(라이브러리)가 미스 시 DB를 읽어 채운다.
+Read Through는 [[캐시/캐시 활용 전략/읽기 전략/읽기 전략.md|읽기 전략]]으로, 애플리케이션은 캐시에만 요청하고, 캐시(라이브러리)가 미스 시 DB를 읽어 채운다.
 
 ```mermaid
 sequenceDiagram
@@ -22,7 +22,7 @@ sequenceDiagram
     end
 ```
 
-[[캐시/캐시 활용 전략/Cache Aside.md|Cache Aside]]와 달리 애플리케이션은 DB를 직접 읽지 않는다.
+[[캐시/캐시 활용 전략/읽기 전략/Cache Aside.md|Cache Aside]]와 달리 애플리케이션은 DB를 직접 읽지 않는다.
 
 ## 장단점
 

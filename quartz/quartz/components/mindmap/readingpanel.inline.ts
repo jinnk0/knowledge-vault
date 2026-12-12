@@ -113,6 +113,8 @@ function setup() {
 
   // 빠르게 노드를 옮길 때 이전 요청의 응답이 나중에 도착해 덮어쓰지 않도록 번호를 매긴다
   let requestId = 0
+  // 지금 패널에 열려 있는 노트의 주소(해시 제외). 패널 안 #링크가 같은 노트를 가리키는지 가리는 데 쓴다
+  let currentNote = ""
   let topObserver: ResizeObserver | undefined
   let timer = 0
 
@@ -178,6 +180,13 @@ function setup() {
       doc.querySelector(".backlinks ul"),
     )
     if (backlinks) panel!.appendChild(backlinks)
+    // 복사해 온 #링크는 현재 주소 기준으로 해석되므로, Ctrl/⌘-클릭이나 링크 복사로 열면 다른 노트가
+    // 열린다. 이 노트의 주소를 붙여 바로잡는다. 일반 클릭은 아래 onClick이 패널 안에서 처리한다.
+    const noteUrl = new URL(href)
+    currentNote = noteUrl.origin + noteUrl.pathname
+    for (const a of panel!.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
+      a.href = currentNote + a.getAttribute("href")
+    }
     panel!.scrollTop = 0
     // 다른 노트의 특정 제목을 가리킨 링크였다면 본문이 들어간 뒤 그 제목으로 이동한다
     if (hash && hash.length > 1) {
@@ -206,19 +215,20 @@ function setup() {
       return
     }
     const rawHref = link.getAttribute("href") ?? ""
+    const url = new URL(link.href, window.location.href)
+    const sameNote = url.origin + url.pathname === currentNote
     // Quartz의 SPA 라우터는 window에서 모든 링크 클릭을 받아 페이지를 이동시킨다.
     // 패널 안에서 처리하는 링크는 그곳까지 올라가지 않게 전파를 끊어야 한다.
-    if (rawHref.startsWith("#")) {
+    if (rawHref.startsWith("#") || (sameNote && url.hash)) {
       // 같은 노트 안의 제목으로 이동: 패널 안에서만 스크롤한다
       e.preventDefault()
       e.stopPropagation()
       const target = panel!.querySelector(
-        `[id="${CSS.escape(decodeURIComponent(rawHref.slice(1)))}"]`,
+        `[id="${CSS.escape(decodeURIComponent(url.hash.slice(1)))}"]`,
       )
       target?.scrollIntoView({ block: "start" })
       return
     }
-    const url = new URL(link.href, window.location.href)
     if (url.origin !== window.location.origin) return
     e.preventDefault()
     e.stopPropagation()

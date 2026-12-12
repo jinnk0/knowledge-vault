@@ -22,6 +22,9 @@
     "prebuild": "npm run install-plugins",
     "postinstall": "node scripts/patch-graph-self-slug.mjs"
   },
+  "overrides": {
+    "inline-style-parser": "^0.2.9"
+  },
   "engines": {
     "npm": ">=10.9.2",
     "node": ">=22"

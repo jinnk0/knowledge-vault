@@ -57,15 +57,32 @@ const MERMAID_VARS = [
   "--codeFont",
 ]
 let mermaidLib: Promise<any> | undefined
+// 지금 패널 본문에서 돌고 있는 Mermaid 작업을 거두는 함수
+let disposeMermaid: (() => void) | undefined
 
-async function renderMermaid(container: HTMLElement) {
+// 그리는 작업과 테마 리스너를 거두는 함수를 돌려준다. 본문이 바뀌거나 패널이 정리될 때 불러야 한다
+function renderMermaid(container: HTMLElement): () => void {
   const nodes = [...container.querySelectorAll<HTMLElement>("code.mermaid")]
-  if (nodes.length === 0) return
-  mermaidLib ??= import(/* @vite-ignore */ MERMAID_URL)
-  const mermaid = (await mermaidLib).default
-  const source = new WeakMap<HTMLElement, string>()
+  let disposed = false
+  let onTheme: (() => void) | undefined
+  const dispose = () => {
+    disposed = true
+    if (onTheme) document.removeEventListener("themechange", onTheme)
+    onTheme = undefined
+  }
+  if (nodes.length === 0) return dispose
+
+  const source = new Map<HTMLElement, string>()
   for (const node of nodes) source.set(node, node.textContent ?? "")
-  const draw = async () => {
+  // 그리지 못한 블록은 원문 코드로 되돌린다. 이미 그려진 블록의 SVG는 그대로 둔다
+  const restoreFailed = () => {
+    for (const node of nodes) {
+      if (node.querySelector("svg")) continue
+      node.removeAttribute("data-processed")
+      node.textContent = source.get(node) ?? ""
+    }
+  }
+  const draw = async (mermaid: any) => {
     for (const node of nodes) {
       node.removeAttribute("data-processed")
       node.textContent = source.get(node) ?? ""
@@ -91,18 +108,32 @@ async function renderMermaid(container: HTMLElement) {
     })
     await mermaid.run({ nodes })
   }
-  try {
-    await draw()
-  } catch {
-    // 그리지 못하면 원문 코드를 그대로 보여 준다
-    return
-  }
-  // 다크 모드 전환 때 다시 그린다. 패널 본문이 바뀌어 노드가 떨어지면 리스너를 거둔다
-  const onTheme = () => {
-    if (!nodes[0].isConnected) return document.removeEventListener("themechange", onTheme)
-    void draw().catch(() => {})
-  }
-  document.addEventListener("themechange", onTheme)
+
+  void (async () => {
+    let mermaid: any
+    try {
+      mermaidLib ??= import(/* @vite-ignore */ MERMAID_URL)
+      mermaid = (await mermaidLib).default
+    } catch {
+      // 한 번 실패한 로딩을 붙들고 있으면 네트워크가 복구돼도 다시 시도하지 못한다
+      mermaidLib = undefined
+      return
+    }
+    if (disposed) return
+    try {
+      await draw(mermaid)
+    } catch {
+      restoreFailed()
+      return
+    }
+    if (disposed) return
+    // 다크 모드 전환 때 다시 그린다
+    onTheme = () => {
+      void draw(mermaid).catch(restoreFailed)
+    }
+    document.addEventListener("themechange", onTheme)
+  })()
+  return dispose
 }
 
 function createSection(className: string, title: string, list: Element | null) {
@@ -209,6 +240,8 @@ function setup() {
     const top = document.createElement("div")
     top.className = "reading-panel-top"
     top.append(createHandle(), header)
+    disposeMermaid?.()
+    disposeMermaid = undefined
     panel!.replaceChildren(top)
     // 고정 헤더 높이를 스크롤 여백으로 써서, 목차·제목 링크로 이동한 제목이 헤더에 가려지지 않게 한다
     const syncTopHeight = () =>
@@ -236,7 +269,7 @@ function setup() {
     body.className = "reading-panel-body"
     body.appendChild(document.importNode(article, true))
     panel!.appendChild(body)
-    void renderMermaid(body)
+    disposeMermaid = renderMermaid(body)
 
     const backlinks = createSection(
       "reading-panel-backlinks",
@@ -301,6 +334,8 @@ function setup() {
   panel.addEventListener("click", onClick)
 
   window.addCleanup(() => {
+    disposeMermaid?.()
+    disposeMermaid = undefined
     window.clearTimeout(timer)
     // 이동 전에 시작한 요청이 끝나 새 페이지의 패널을 덮어쓰지 않도록 무효화한다
     requestId++

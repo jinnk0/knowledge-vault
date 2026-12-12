@@ -3,7 +3,7 @@ import { PageTypeDispatcher } from "./quartz/plugins/pageTypes"
 import ConditionalRender from "./quartz/components/ConditionalRender"
 import { QuartzComponent, QuartzComponentProps } from "./quartz/components/types"
 import { FullPageLayout } from "./quartz/cfg"
-import { Graph } from "@quartz-community/graph/components"
+import MindMapConstructor from "./quartz/components/mindmap/MindMap"
 
 const config = await loadQuartzConfig()
 const baseLayout = await loadQuartzLayout()
@@ -13,31 +13,10 @@ const baseLayout = await loadQuartzLayout()
 // 그래서 index 전용 조건을 여기서 직접 정의한다.
 const isIndex = (props: QuartzComponentProps) => props.fileData.slug === "index"
 
-// 홈페이지 메인 영역에 들어가는 큰 그래프.
-// 사이드바 그래프(quartz.config.yaml)와 달리 전체 노트를 다 보여준다.
-const HomeGraph = ConditionalRender({
-  component: Graph({
-    localGraph: {
-      depth: -1,
-      // scale은 확대율이 아니라 라벨 크기의 역수다 (label.scale = 1/scale).
-      // 값을 낮춰야 노드 이름이 커진다.
-      scale: 1.0,
-      // 라벨이 겹치지 않도록 노드 간격을 넉넉히 잡는다
-      repelForce: 0.7,
-      centerForce: 0.32,
-      linkDistance: 65,
-      fontSize: 0.62,
-      // 라벨 alpha = max((zoom * opacityScale - 1) / 3.75, 0)
-      // 기본값 1이면 확대 전까지 라벨이 완전히 안 보인다.
-      opacityScale: 5,
-      showTags: false,
-      focusOnHover: true,
-      enableRadial: true,
-    },
-    globalGraph: {
-      showTags: false,
-    },
-  }),
+// 홈페이지 메인 영역에 들어가는 마인드맵. 노트 구조를 중심 노드에서 뻗는 가지로 보여준다.
+// 기존 홈 대형 그래프를 대체한다(사이드바 그래프는 별도 단계에서 정리한다).
+const HomeMindMap = ConditionalRender({
+  component: MindMapConstructor(),
   condition: isIndex,
 })
 
@@ -46,8 +25,7 @@ const HomeGraph = ConditionalRender({
 // 즉 사용자가 확대/드래그하기 전까지는 이름이 절대 안 보인다.
 // 그래서 그래프가 그려진 직후 wheel 이벤트를 한 번 흘려보내 라벨을 띄운다.
 //
-// 홈페이지 히어로 그래프뿐 아니라 다른 노트 페이지의 사이드바 그래프도 같은
-// 컴포넌트(@quartz-community/graph)를 쓰므로 동일한 문제를 겪는다. 그래서
+// 노트 페이지의 사이드바 그래프(@quartz-community/graph)도 동일한 문제를 겪는다. 그래서
 // 페이지에 있는 ".graph-container"를 전부 찾아 각각 한 번씩 nudge한다.
 //
 // 이건 플러그인 내부 동작에 기대는 우회책이라, Quartz를 올릴 때 동작이 바뀌면
@@ -105,7 +83,7 @@ const GraphZoomNudge: QuartzComponent = () => null
 GraphZoomNudge.afterDOMLoaded = graphZoomNudgeScript
 
 // beforeBody 끝에 붙이면 제목/메타 아래, 본문 위에 그래프가 들어간다.
-// HomeGraph는 isIndex 조건 때문에 홈이 아니면 아무것도 렌더링하지 않고,
+// HomeMindMap은 isIndex 조건 때문에 홈이 아니면 아무것도 렌더링하지 않고,
 // GraphZoomNudge도 페이지에 ".graph-container"가 없으면 조용히 끝난다.
 // 그래서 모든 페이지 타입에 똑같이 붙여도 다른 페이지엔 영향이 없다.
 //
@@ -114,17 +92,17 @@ GraphZoomNudge.afterDOMLoaded = graphZoomNudgeScript
 // 페이지(하위 노트가 있는 노트)가 오히려 folder 타입으로 렌더링된다.
 // 그래서 folder를 포함한 모든 타입에 적용해야 사이드바 그래프 라벨이
 // 정상적으로 보인다.
-const withHomeGraph = (l: Partial<FullPageLayout>): Partial<FullPageLayout> => ({
+const withHomeMindMap = (l: Partial<FullPageLayout>): Partial<FullPageLayout> => ({
   ...l,
-  beforeBody: [...(l.beforeBody ?? []), HomeGraph, GraphZoomNudge],
+  beforeBody: [...(l.beforeBody ?? []), HomeMindMap, GraphZoomNudge],
 })
 
 const patchedLayout = {
-  defaults: withHomeGraph(baseLayout.defaults),
+  defaults: withHomeMindMap(baseLayout.defaults),
   byPageType: Object.fromEntries(
     Object.entries(baseLayout.byPageType).map(([pageType, pageLayout]) => [
       pageType,
-      withHomeGraph(pageLayout),
+      withHomeMindMap(pageLayout),
     ]),
   ),
 }

@@ -5,8 +5,8 @@
   display: flex;
   gap: 1rem;
   align-items: stretch;
-  // 화면 높이에서 위쪽 여백을 뺀 만큼을 마인드맵과 읽기 패널이 함께 쓴다
-  height: calc(100dvh - 3rem);
+  // 화면 높이에서 위쪽 제목·검색 줄과 여백을 뺀 만큼을 마인드맵과 읽기 패널이 함께 쓴다
+  height: calc(100dvh - 7rem);
   min-height: 480px;
   margin: 1rem 0 0;
 

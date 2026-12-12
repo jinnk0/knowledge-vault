@@ -187,8 +187,9 @@ plugins:
       position: left
       priority: 30
       group: toolbar
+  # 마인드맵 화면에는 숨길 사이드바·본문 꾸밈이 없어 눌러도 아무 변화가 없으므로 끈다
   - source: "@quartz-community/reader-mode"
-    enabled: true
+    enabled: false
     layout:
       position: left
       priority: 35

@@ -106,9 +106,21 @@ li.section-li > .section {
           margin: 0;
           white-space: nowrap;
         }
-        & .search {
-          flex: 0 1 18rem;
+        // 검색창과 테마 버튼은 이름 없는 div 둘을 담은 .flex-component 안에 있다.
+        // 가로 줄로 올라오면서 폭에 여유가 생겼으므로, 이 묶음이 남는 폭을 쓰되 너무 넓어지지 않게 하고
+        // 그 안에서 검색창이 늘어나게 한다.
+        & .flex-component {
+          flex: 0 1 36rem;
           min-width: 0;
+
+          & > :has(> .search) {
+            flex: 1 1 auto;
+            min-width: 0;
+          }
+
+          & .search {
+            width: 100%;
+          }
         }
       }
     }

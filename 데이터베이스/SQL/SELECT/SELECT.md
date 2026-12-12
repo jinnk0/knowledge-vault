@@ -70,9 +70,3 @@ DUAL 테이블은 SELECT ~ FROM ~ 의 형식을 갖추기 위한 일종의 DUMMY
 ```sql
 SELECT SYSDATE FROM DUAL;  -- 행이 1건뿐이므로 결과도 1건 출력된다
 ```
-
-## 하위 개념
-
-- [[데이터베이스/SQL/SELECT/WHERE 절.md|WHERE 절]]
-- [[데이터베이스/SQL/SELECT/GROUP BY 절.md|GROUP BY 절]]
-- [[데이터베이스/SQL/SELECT/ORDER BY 절.md|ORDER BY 절]]

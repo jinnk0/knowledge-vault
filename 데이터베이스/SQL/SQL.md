@@ -27,19 +27,3 @@ SQL 문장은 하는 일에 따라 네 가지로 나뉜다.
 ## 관계 대수와 SQL
 
 SQL의 여러 기능은 [[데이터베이스/SQL/관계 대수/관계 대수.md|관계 대수]]의 연산자를 구현한 것이다. [[데이터베이스/SQL/관계 대수/순수 관계 연산자.md|순수 관계 연산자]](SELECT, PROJECT, JOIN, DIVIDE)는 SQL에서 각각 WHERE 절, SELECT 절, 다양한 JOIN 기능으로 구현되며, DIVIDE는 현재 사용되지 않는다. [[데이터베이스/SQL/관계 대수/일반 집합 연산자.md|일반 집합 연산자]](UNION, INTERSECTION, DIFFERENCE, PRODUCT)는 SQL의 집합 연산자와 CROSS JOIN으로 구현되었다.
-
-## 하위 개념
-
-- [[데이터베이스/SQL/SELECT/SELECT.md|SELECT]]
-- [[데이터베이스/SQL/DML.md|DML]]
-- [[데이터베이스/SQL/DDL.md|DDL]]
-- [[데이터베이스/SQL/DCL.md|DCL]]
-- [[데이터베이스/SQL/TCL.md|TCL]]
-- [[데이터베이스/SQL/제약조건.md|제약조건]]
-- [[데이터베이스/SQL/조인.md|조인]]
-- [[데이터베이스/SQL/서브쿼리.md|서브쿼리]]
-- [[데이터베이스/SQL/집합 연산자.md|집합 연산자]]
-- [[데이터베이스/SQL/계층형 질의.md|계층형 질의]]
-- [[데이터베이스/SQL/함수/함수.md|함수]]
-- [[데이터베이스/SQL/CASE 표현식.md|CASE 표현식]]
-- [[데이터베이스/SQL/관계 대수/관계 대수.md|관계 대수]]

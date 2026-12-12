@@ -19,8 +19,7 @@
     "test": "tsx --test",
     "profile": "0x -D prof ./quartz/bootstrap-cli.mjs build --concurrency=1",
     "install-plugins": "npx tsx ./quartz/plugins/loader/install-plugins.ts",
-    "prebuild": "npm run install-plugins",
-    "postinstall": "node scripts/patch-graph-self-slug.mjs"
+    "prebuild": "npm run install-plugins"
   },
   "overrides": {
     "inline-style-parser": "^0.2.9"

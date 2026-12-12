@@ -59,126 +59,44 @@ li.section-li > .section {
 }
 
 // ---------------------------------------------------------------------------
-// 3. 사이드바 패널을 카드처럼
+// 3. 마인드맵 프레임 (홈과 노트 페이지의 메인 레이아웃)
+//    quartz/components/frames/MindMapFrame.tsx가 만든 구조를 배치한다.
+//    가운데에는 마인드맵과 읽기 패널이 들어가고, 기존 본문·목차·백링크는 화면에서는
+//    숨기되(.mindmap-static) HTML에는 남겨 검색 노출과 읽기 패널의 데이터로 쓴다.
 // ---------------------------------------------------------------------------
-$panel-radius: 8px;
+.page[data-frame="mindmap"] {
+  // 마인드맵이 화면을 넓게 쓰도록 기본 페이지 폭 제한을 넉넉하게 푼다
+  max-width: 1800px;
 
-@mixin panel-card {
-  border: 1px solid var(--lightgray);
-  border-radius: $panel-radius;
-  background-color: var(--light);
-  padding: 1rem 1.1rem;
-  box-sizing: border-box;
-}
-
-.page > #quartz-body .sidebar.right {
-  & > .graph,
-  & > .backlinks,
-  & > .toc {
-    @include panel-card;
-  }
-
-  // 카드 안에서 제목이 위쪽에 붙어 보이지 않도록
-  & h3 {
-    margin-top: 0;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 3-b. 오른쪽 사이드바를 통째로 스크롤 (화면이 작으면 목차·백링크가 잘리는 문제)
-//   데스크톱에서 사이드바는 height: 100vh + sticky라서, 넘친 부분은 페이지를
-//   스크롤해도 닿을 수 없다. 기본 스타일은 이를 피하려고 각 칸(그래프·목차·백링크)을
-//   줄이고 칸 안에서 스크롤시키는데, 화면이 낮으면 칸이 너무 작아져 내용이 안 보인다.
-//   → 칸은 줄이지 않고 내용 크기 그대로 두고, 사이드바 전체가 한 번에 스크롤되게 한다.
-//   (태블릿/모바일은 사이드바가 sticky가 아니고 목차도 숨겨지므로 데스크톱만)
-// ---------------------------------------------------------------------------
-@media all and ($desktop) {
-  .page > #quartz-body .sidebar.right {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-
-    // 어떤 칸도 줄어들지 않고, 높이 상한도 두지 않는다.
-    & > * {
-      flex: 0 0 auto;
-      min-height: auto;
-      max-height: none;
-      overflow: visible;
+  & > #quartz-body {
+    & .center {
+      grid-area: grid-center;
+      min-width: 0;
     }
 
-    // 목록도 칸 안에서 따로 스크롤하지 않고 전부 펼친다.
-    // 목록 끝을 흐리게 하는 그라데이션(.gradient-active)도 끈다.
-    & > .toc > ul.overflow,
-    & > .backlinks > ul.overflow {
-      max-height: none;
-      overflow: visible;
-      mask-image: none;
-    }
+    // 모바일은 기본 격자(위에 헤더, 아래에 내용)를 그대로 쓴다.
+    // 그 위 너비에서는 폭이 좁은 왼쪽 열(제목·검색)과 넓은 마인드맵 열로 나눈다.
+    @media all and not ($mobile) {
+      grid-template-columns: 13rem minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        "grid-sidebar-left grid-center"
+        "grid-footer grid-footer";
 
-    // 기본 스타일은 접힌 목차를 flex-basis 1.4rem + overflow hidden으로 잘라서
-    // 숨긴다. 위에서 flex·overflow를 덮어썼으므로 접힌 목록은 직접 숨긴다.
-    & > .toc > ul.toc-content.collapsed {
-      display: none;
+      & .sidebar.left {
+        padding: 2rem 1rem;
+      }
     }
   }
 }
 
-// 그래프 컴포넌트가 자체 border/radius를 갖고 있어서, 카드 안에서는 중복된다.
-// 안쪽 테두리는 지우고 바깥 카드 테두리만 남긴다.
-.graph > .graph-outer {
-  border-radius: calc(#{$panel-radius} - 2px);
-  border-color: var(--lightgray);
-  background-color: var(--light);
-}
-
-// 전체 그래프 모달도 같은 톤으로
-.graph > .global-graph-outer > .global-graph-container {
-  border-radius: $panel-radius;
-  border: 1px solid var(--lightgray);
-}
-
-// ---------------------------------------------------------------------------
-// 4. 홈페이지 히어로 그래프
-//    quartz.ts에서 beforeBody(=.page-header)에 넣은 그래프만 크게 키운다.
-//    사이드바 그래프는 .sidebar.right 안에 있으므로 영향받지 않는다.
-// ---------------------------------------------------------------------------
-// .graph는 .page-header 바로 아래가 아니라 .popover-hint 안에 들어가므로
-// 자식 결합자(>)가 아닌 하위 선택자를 써야 한다.
-body[data-slug="index"] .page-header .graph {
-  margin: 1.5rem 0 0.5rem;
-
-  // "Graph View" 제목은 히어로에서는 군더더기
-  & > h3 {
-    display: none;
-  }
-
-  & > .graph-outer {
-    height: clamp(340px, 55vh, 560px);
-    margin: 0;
-    border: 1px solid var(--lightgray);
-    border-radius: $panel-radius;
-    // 배경에 팔레트 색을 아주 옅게 깔아 카드처럼 떠 보이게
-    background: linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--secondary) 7%, var(--light)) 0%,
-      var(--light) 60%
-    );
-  }
-
-  // 전체 그래프 버튼이 넓은 카드에서 너무 구석에 박히지 않도록
-  & .global-graph-icon {
-    margin: 0.6rem;
-  }
-
-  @media all and ($mobile) {
-    & > .graph-outer {
-      height: 55vh;
-    }
-  }
-}
-
-// 홈페이지는 사이드바 그래프가 빠지므로 오른쪽 사이드바가 허전해진다.
-// 남은 패널이 위로 붙도록 정렬.
-body[data-slug="index"] .sidebar.right {
-  justify-content: flex-start;
+// 화면에서는 보이지 않지만 스크린 리더·검색 엔진에는 그대로 노출되는 숨김 방식.
+// display: none이면 노출도 안 되고, 위치도 잡히지 않아 읽기 패널이 쓰기에도 불안하다.
+.mindmap-static {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

@@ -12,7 +12,7 @@ NULL 관련 함수는 [[데이터베이스/NULL.md|NULL]]을 처리하기 위한
 | NULLIF(식1, 식2)        | 두 식이 같으면 NULL을, 다르면 식1을 반환한다.                        |
 | COALESCE(식1, 식2, ...) | 나열된 식 중 NULL이 아닌 첫 번째 값을 반환한다. 모두 NULL이면 NULL을 반환한다. |
 
-COALESCE는 인자를 여러 개 받을 수 있는 NVL의 확장판이라고 볼 수 있다. 값에 따라 서로 다른 결과를 반환해야 할 때는 [[데이터베이스/SQL/CASE 표현식.md|CASE 표현식]]이나 Oracle의 DECODE 함수를 쓴다.
+COALESCE는 인자를 여러 개 받을 수 있는 NVL의 확장판이라고 볼 수 있다. 값에 따라 서로 다른 결과를 반환해야 할 때는 [[데이터베이스/SQL/CASE 표현식/CASE 표현식.md|CASE 표현식]]이나 Oracle의 DECODE 함수를 쓴다.
 
 ```sql
 SELECT NVL(NULL, 0),            -- 0

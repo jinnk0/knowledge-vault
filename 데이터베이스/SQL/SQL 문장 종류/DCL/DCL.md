@@ -4,7 +4,7 @@ tags: [데이터베이스, sql, sqld, sql문장종류]
 publish: true
 ---
 
-DCL(Data Control Language, 데이터 제어어)은 데이터에 대한 권한, 즉 접근 제어를 다루는 [[데이터베이스/SQL/SQL.md|SQL]] 명령어다. 권한을 부여하는 GRANT와 회수하는 REVOKE가 있다. GRANT·REVOKE는 데이터가 아니라 권한을 다루므로 DML이 아니라 DCL이며, 트랜잭션을 제어하는 COMMIT·ROLLBACK은 DCL이 아니라 [[데이터베이스/SQL/SQL 문장 종류/TCL.md|TCL]]이다.
+DCL(Data Control Language, 데이터 제어어)은 데이터에 대한 권한, 즉 접근 제어를 다루는 [[데이터베이스/SQL/SQL.md|SQL]] 명령어다. 권한을 부여하는 GRANT와 회수하는 REVOKE가 있다. GRANT·REVOKE는 데이터가 아니라 권한을 다루므로 DML이 아니라 DCL이며, 트랜잭션을 제어하는 COMMIT·ROLLBACK은 DCL이 아니라 [[데이터베이스/SQL/SQL 문장 종류/TCL/TCL.md|TCL]]이다.
 
 ## GRANT와 REVOKE
 
@@ -12,7 +12,7 @@ DCL(Data Control Language, 데이터 제어어)은 데이터에 대한 권한, �
 |---|---|
 | GRANT | 사용자나 ROLE에 권한 또는 ROLE을 부여한다 |
 | REVOKE | 직접 부여한 권한 또는 ROLE을 회수한다 |
-| ROLE | 여러 권한을 묶는 객체다 (`CREATE ROLE`로 생성) |
+| [[데이터베이스/SQL/SQL 문장 종류/DCL/ROLE.md\|ROLE]] | 여러 권한을 묶는 객체다 (`CREATE ROLE`로 생성) |
 
 객체 권한은 `GRANT 권한 ON 객체 TO 사용자`로 부여하고, `REVOKE 권한 ON 객체 FROM 사용자`로 회수한다.
 
@@ -23,20 +23,7 @@ REVOKE INSERT ON 사원 FROM user1;
 
 ## ROLE
 
-ROLE은 여러 권한을 묶는 객체다. 사용자마다 권한을 하나씩 주는 대신, 권한을 ROLE에 모아 두고 ROLE을 사용자에게 부여해 권한 관리를 단순화한다.
-
-ROLE을 만들고 없애는 것과, ROLE에 권한을 넣고 배정하는 것은 서로 다른 명령으로 한다.
-
-- **생성과 삭제**: ROLE 자체는 `CREATE ROLE`로 만들고 `DROP ROLE`로 삭제한다.
-- **권한 배정**: ROLE에 권한을 넣거나, 사용자 또는 다른 ROLE에 ROLE을 부여·회수할 때는 GRANT·REVOKE를 사용한다.
-
-```sql
-CREATE ROLE clerk_role;
-GRANT SELECT, INSERT ON 사원 TO clerk_role;  -- ROLE에 권한을 넣는다
-GRANT clerk_role TO user1;                   -- 사용자에게 ROLE을 부여한다
-REVOKE clerk_role FROM user1;                -- 사용자에게서 ROLE을 회수한다
-DROP ROLE clerk_role;
-```
+여러 권한을 묶어 관리하려면 [[데이터베이스/SQL/SQL 문장 종류/DCL/ROLE.md|ROLE]]을 쓴다.
 
 ## 재부여 옵션과 연쇄 회수
 

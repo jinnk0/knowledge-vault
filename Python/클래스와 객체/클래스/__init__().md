@@ -1,5 +1,5 @@
 ---
-created: 2026-08-07
+created: 2026-12-31
 tags: [python, 클래스와객체, 클래스, oop]
 publish: true
 ---

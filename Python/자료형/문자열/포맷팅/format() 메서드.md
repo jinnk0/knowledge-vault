@@ -1,5 +1,5 @@
 ---
-created: 2026-12-12
+created: 2026-12-31
 tags: [python, 자료형, 문자열, 포맷팅]
 publish: true
 ---

@@ -35,7 +35,8 @@ REVOKE INSERT ON 사원 FROM user1;
 | 시스템 권한, ROLE | `WITH ADMIN OPTION` |
 
 ```sql
-GRANT SELECT ON 사원 TO user2 WITH GRANT OPTION;  -- user2가 다른 사용자에게 다시 부여할 수 있다
+-- user2가 다른 사용자에게 다시 부여할 수 있다
+GRANT SELECT ON 사원 TO user2 WITH GRANT OPTION;
 ```
 
 객체 권한을 `WITH GRANT OPTION`으로 부여하면 사용자 사슬을 따라 재부여할 수 있다. 이때 원 권한을 회수하면 그 사용자에게서 파생된 객체 권한도 연쇄적으로 회수된다.

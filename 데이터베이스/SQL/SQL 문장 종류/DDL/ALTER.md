@@ -11,8 +11,11 @@ ALTER는 기존 객체의 구조를 변경하는 [[데이터베이스/SQL/SQL �
 - **NOT NULL 추가**: NOT NULL을 새로 걸 때 그 컬럼에 이미 [[데이터베이스/NULL.md|NULL]]이 있으면 오류가 난다. 먼저 값을 채워야 한다.
 
 ```sql
-ALTER TABLE 사원 MODIFY (이름 VARCHAR2(10));       -- 10자보다 긴 이름이 있으면 오류
-ALTER TABLE 사원 MODIFY (상태 DEFAULT 'Y');        -- 기존 행의 상태 값은 그대로다
+-- 10자보다 긴 이름이 있으면 오류
+ALTER TABLE 사원 MODIFY (이름 VARCHAR2(10));
+-- 기존 행의 상태 값은 그대로다
+ALTER TABLE 사원 MODIFY (상태 DEFAULT 'Y');
 UPDATE 사원 SET 전화번호 = '없음' WHERE 전화번호 IS NULL;
-ALTER TABLE 사원 MODIFY (전화번호 NOT NULL);       -- NULL을 먼저 채운 뒤에 건다
+-- NULL을 먼저 채운 뒤에 건다
+ALTER TABLE 사원 MODIFY (전화번호 NOT NULL);
 ```

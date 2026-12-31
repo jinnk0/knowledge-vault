@@ -23,7 +23,8 @@ FROM 테이블명
 - **DESC(Descending)**: 조회한 데이터를 내림차순으로 정렬한다.
 
 ```sql
-SELECT 이름, 입사일 FROM 사원 ORDER BY 입사일;       -- ASC 생략: 입사일이 이른 사원부터
+-- ASC 생략: 입사일이 이른 사원부터
+SELECT 이름, 입사일 FROM 사원 ORDER BY 입사일;
 SELECT 이름, 급여 FROM 사원 ORDER BY 급여 DESC;      -- 급여가 높은 사원부터
 ```
 

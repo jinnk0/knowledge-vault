@@ -1,5 +1,5 @@
 ---
-created: 2026-08-07
+created: 2026-12-31
 tags: [python, 제어문, 반복문]
 publish: true
 ---

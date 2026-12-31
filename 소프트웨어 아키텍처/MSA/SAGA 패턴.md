@@ -1,5 +1,5 @@
 ---
-created: 2026-12-17
+created: 2026-12-31
 tags: [소프트웨어아키텍처, msa, 트랜잭션]
 publish: true
 ---

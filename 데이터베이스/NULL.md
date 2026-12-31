@@ -32,8 +32,10 @@ CREATE TABLE 사원 (
 ```sql
 INSERT INTO 사원 (사원번호, 이름, 비고) VALUES (1, '김', '');
 
-SELECT * FROM 사원 WHERE 비고 IS NULL;  -- Oracle: 1건 조회, SQL Server: 0건 조회
-SELECT * FROM 사원 WHERE 비고 = '';     -- Oracle: 0건 조회, SQL Server: 1건 조회
+-- Oracle: 1건 조회, SQL Server: 0건 조회
+SELECT * FROM 사원 WHERE 비고 IS NULL;
+-- Oracle: 0건 조회, SQL Server: 1건 조회
+SELECT * FROM 사원 WHERE 비고 = '';
 ```
 
 ## 연산과 비교

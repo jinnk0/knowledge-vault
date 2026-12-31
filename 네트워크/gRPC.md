@@ -1,5 +1,5 @@
 ---
-created: 2026-12-17
+created: 2026-12-31
 tags: [네트워크, msa]
 publish: true
 ---

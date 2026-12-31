@@ -14,7 +14,9 @@ ROLE을 만들고 없애는 것과, ROLE에 권한을 넣고 배정하는 것은
 ```sql
 CREATE ROLE clerk_role;
 GRANT SELECT, INSERT ON 사원 TO clerk_role;  -- ROLE에 권한을 넣는다
-GRANT clerk_role TO user1;                   -- 사용자에게 ROLE을 부여한다
-REVOKE clerk_role FROM user1;                -- 사용자에게서 ROLE을 회수한다
+-- 사용자에게 ROLE을 부여한다
+GRANT clerk_role TO user1;
+-- 사용자에게서 ROLE을 회수한다
+REVOKE clerk_role FROM user1;
 DROP ROLE clerk_role;
 ```

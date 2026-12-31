@@ -47,5 +47,6 @@ Oracle에서 테이블·컬럼 같은 객체 이름을 따옴표 없이 쓰는 �
 ```sql
 CREATE TABLE 2024주문 (번호 NUMBER);    -- 오류: 숫자로 시작
 CREATE TABLE 주문2024 (번호 NUMBER);    -- 가능
-CREATE TABLE "2024주문" (번호 NUMBER);  -- 가능하지만, 이후에도 항상 "2024주문"으로 써야 한다
+-- 가능하지만, 이후에도 항상 "2024주문"으로 써야 한다
+CREATE TABLE "2024주문" (번호 NUMBER);
 ```

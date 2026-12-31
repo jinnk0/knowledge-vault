@@ -1,5 +1,5 @@
 ---
-created: 2026-12-11
+created: 2026-12-31
 tags: [캐시, 장애및트래픽급증대비, 제거정책]
 publish: true
 ---

@@ -4,7 +4,7 @@ tags: [python, 표준라이브러리, 자료구조, collections]
 publish: true
 ---
 
-`defaultdict`는 [[Python/표준 라이브러리/Collections/Collections.md|Collections]] 모듈이 제공하는 딕셔너리 타입이다.
+`defaultdict`는 아직 설정되지 않은 키에 접근하면 `default_factory`로 지정한 타입의 기본값을 자동으로 채워 주는 딕셔너리 타입으로, [[Python/표준 라이브러리/Collections/Collections.md|Collections]] 모듈이 제공한다.
 
 일반 [[Python/자료형/컬렉션/딕셔너리.md|딕셔너리]]는 존재하지 않는 키에 접근하면 예외가 발생하므로, 키가 있는지 먼저 확인하고 없으면 원하는 값으로 설정해줘야 한다. `defaultdict`는 아직 설정되지 않은 키에 접근할 때 `default_factory`로 지정한 타입의 기본값을 자동으로 채워준다는 점이 다르다.
 

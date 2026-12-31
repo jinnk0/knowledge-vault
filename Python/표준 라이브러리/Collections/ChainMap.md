@@ -16,7 +16,8 @@ d3 = {'e': 5, 'f': 6}
 c = ChainMap(d1, d2, d3)
 
 print(c)
-# 출력: ChainMap({'a': 1, 'b': 2}, {'c': 3, 'd': 4}, {'e': 5, 'f': 6})
+# 출력: ChainMap({'a': 1, 'b': 2},
+#        {'c': 3, 'd': 4}, {'e': 5, 'f': 6})
 
 # 키 이름을 사용하여 값에 접근
 print(c['a'])
@@ -24,9 +25,11 @@ print(c['a'])
 
 # values() 메서드를 사용하여 값들에 접근
 print(c.values())
-# 출력: ValuesView(ChainMap({'a': 1, 'b': 2}, {'c': 3, 'd': 4}, {'e': 5, 'f': 6}))
+# 출력: ValuesView(ChainMap({'a': 1, 'b': 2},
+#        {'c': 3, 'd': 4}, {'e': 5, 'f': 6}))
 
 # keys() 메서드를 사용하여 키들에 접근
 print(c.keys())
-# 출력: KeysView(ChainMap({'a': 1, 'b': 2}, {'c': 3, 'd': 4}, {'e': 5, 'f': 6}))
+# 출력: KeysView(ChainMap({'a': 1, 'b': 2},
+#        {'c': 3, 'd': 4}, {'e': 5, 'f': 6}))
 ```

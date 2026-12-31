@@ -8,7 +8,7 @@ NULL은 [[데이터베이스/데이터베이스.md|데이터베이스]]에서 �
 
 ## NULL을 허용하는 컬럼
 
-테이블을 생성할 때 NOT NULL 또는 PRIMARY KEY로 정의되지 않은 모든 데이터 유형은 NULL을 포함할 수 있다. 반대로 NOT NULL 컬럼이나 PRIMARY KEY로 정의된 [[데이터베이스/데이터 모델링/키.md|기본키]] 컬럼에는 NULL이 들어갈 수 없다.
+테이블을 생성할 때 NOT NULL 또는 PRIMARY KEY로 정의되지 않은 모든 데이터 유형은 NULL을 포함할 수 있다. 반대로 NOT NULL 컬럼이나 PRIMARY KEY로 정의된 [[데이터베이스/데이터 모델링/키/기본키.md|기본키]] 컬럼에는 NULL이 들어갈 수 없다.
 
 ```sql
 CREATE TABLE 사원 (

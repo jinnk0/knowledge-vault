@@ -68,11 +68,11 @@ SELECT 이름, NVL(보너스, 0) AS 보너스 FROM 사원;    -- Oracle
 SELECT 이름, ISNULL(보너스, 0) AS 보너스 FROM 사원; -- SQL Server
 ```
 
-NVL, ISNULL 외에 NULLIF, COALESCE 같은 함수는 [[데이터베이스/SQL/함수/단일행 함수/NULL 관련 함수.md|NULL 관련 함수]] 노트에서 다룬다.
+NVL, ISNULL 외에 NULLIF, COALESCE 같은 함수는 [[데이터베이스/SQL/SQL 함수/단일행 함수/NULL 관련 함수.md|NULL 관련 함수]] 노트에서 다룬다.
 
 ## 집계 함수와 NULL
 
-[[데이터베이스/SQL/함수/집계 함수.md|집계 함수]]를 계산할 때 NULL 값은 계산에서 제외된다. 단, `COUNT(*)`는 NULL 여부와 상관없이 전체 행의 수를 센다. (출처: Oracle SQL Language Reference)
+[[데이터베이스/SQL/SQL 함수/집계 함수.md|집계 함수]]를 계산할 때 NULL 값은 계산에서 제외된다. 단, `COUNT(*)`는 NULL 여부와 상관없이 전체 행의 수를 센다. (출처: Oracle SQL Language Reference)
 
 ```sql
 -- 보너스가 100, 200, NULL인 세 행이 있을 때

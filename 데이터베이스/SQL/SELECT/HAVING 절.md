@@ -4,7 +4,7 @@ tags: [데이터베이스, sql, select, sqld]
 publish: true
 ---
 
-HAVING 절은 [[데이터베이스/SQL/SELECT/GROUP BY 절.md|GROUP BY 절]]로 묶인 소그룹에 조건을 거는 절로, 소그룹별 [[데이터베이스/SQL/함수/집계 함수.md|집계]] 결과 중 조건을 만족하는 내용만 출력한다.
+HAVING 절은 [[데이터베이스/SQL/SELECT/GROUP BY 절.md|GROUP BY 절]]로 묶인 소그룹에 조건을 거는 절로, 소그룹별 [[데이터베이스/SQL/SQL 함수/집계 함수.md|집계]] 결과 중 조건을 만족하는 내용만 출력한다.
 
 ## WHERE 절과의 차이
 
